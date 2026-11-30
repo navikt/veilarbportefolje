@@ -1,56 +1,71 @@
-package no.nav.pto.veilarbportefolje.cv;
+package no.nav.pto.veilarbportefolje.cv
 
-import no.nav.common.types.identer.AktorId;
-import no.nav.common.types.identer.Fnr;
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexerPaDatafelt;
-import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import no.nav.common.types.identer.AktorId
+import no.nav.common.types.identer.Fnr
+import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexerPaDatafelt
+import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository
+import no.nav.pto.veilarbportefolje.persononinfo.domene.IdenterForBruker
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyList
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.doThrow
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
+import java.util.Optional
 
-import java.util.Optional;
+class CVServiceV2Test {
 
-import static org.mockito.Mockito.*;
+    private lateinit var cvRepositoryV2: CVRepositoryV2
+    private lateinit var pdlIdentRepository: PdlIdentRepository
+    private lateinit var cvServiceV2: CVServiceV2
 
-public class CVServiceV2Test {
-
-    private CVRepositoryV2 cvRepositoryV2;
-    private CVServiceV2 cvServiceV2;
+    private val aktorId = AktorId.of("1234567890123")
+    private val fnr = Fnr.of("12345678901")
 
     @BeforeEach
-    public void setup() {
-        OpensearchIndexerPaDatafelt opensearchIndexer = mock(OpensearchIndexerPaDatafelt.class);
-        cvRepositoryV2 = mock(CVRepositoryV2.class);
-        PdlIdentRepository pdlIdentRepository = mock(PdlIdentRepository.class);
-        cvServiceV2 = new CVServiceV2(opensearchIndexer, cvRepositoryV2, pdlIdentRepository);
+    fun setup() {
+        val opensearchIndexer = mock(OpensearchIndexerPaDatafelt::class.java)
+        cvRepositoryV2 = mock(CVRepositoryV2::class.java)
+        pdlIdentRepository = mock(PdlIdentRepository::class.java)
+        `when`(pdlIdentRepository.hentFnrIdenterForBruker(anyString())).thenReturn(IdenterForBruker(emptyList()))
+        cvServiceV2 = CVServiceV2(opensearchIndexer, cvRepositoryV2, pdlIdentRepository)
     }
 
     @Test
-    public void slettCvData_skal_slette_cv_nar_fnr_finnes() {
-        AktorId aktorId = AktorId.of("1234567890123");
-        Fnr fnr = Fnr.of("12345678901");
+    fun slettCvData_skal_slette_cv_nar_fnr_finnes() {
+        cvServiceV2.slettCvDataVedAvsluttOppfolging(aktorId, Optional.of(fnr))
 
-        cvServiceV2.slettCvData(aktorId, Optional.of(fnr));
-
-        verify(cvRepositoryV2, times(1)).slettCvRegistrert(fnr);
+        verify(cvRepositoryV2, times(1)).slettCvRegistrert(listOf(fnr))
     }
 
     @Test
-    public void slettCvData_skal_ikke_slette_nar_fnr_er_tom() {
-        AktorId aktorId = AktorId.of("1234567890123");
+    fun slettCvData_skal_slette_cv_paa_alle_fnr_identer() {
+        val historiskFnr = Fnr.of("10987654321")
+        `when`(pdlIdentRepository.hentFnrIdenterForBruker(fnr.get()))
+            .thenReturn(IdenterForBruker(listOf(fnr.get(), historiskFnr.get())))
 
-        cvServiceV2.slettCvData(aktorId, Optional.empty());
+        cvServiceV2.slettCvDataVedAvsluttOppfolging(aktorId, Optional.of(fnr))
 
-        verify(cvRepositoryV2, never()).slettCvRegistrert(any());
+        verify(cvRepositoryV2, times(1)).slettCvRegistrert(listOf(fnr, historiskFnr))
     }
 
     @Test
-    public void slettCvData_skal_ikke_kaste_exception_ved_feil() {
-        AktorId aktorId = AktorId.of("1234567890123");
-        Fnr fnr = Fnr.of("12345678901");
-        doThrow(new RuntimeException("DB-feil")).when(cvRepositoryV2).slettCvRegistrert(fnr);
+    fun slettCvData_skal_ikke_slette_nar_fnr_er_tom() {
+        cvServiceV2.slettCvDataVedAvsluttOppfolging(aktorId, Optional.empty())
 
-        cvServiceV2.slettCvData(aktorId, Optional.of(fnr));
+        verify(cvRepositoryV2, never()).slettCvRegistrert(anyList())
+    }
 
-        verify(cvRepositoryV2, times(1)).slettCvRegistrert(fnr);
+    @Test
+    fun slettCvData_skal_ikke_kaste_exception_ved_feil() {
+        doThrow(RuntimeException("DB-feil")).`when`(cvRepositoryV2).slettCvRegistrert(listOf(fnr))
+
+        cvServiceV2.slettCvDataVedAvsluttOppfolging(aktorId, Optional.of(fnr))
+
+        verify(cvRepositoryV2, times(1)).slettCvRegistrert(listOf(fnr))
     }
 }

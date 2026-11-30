@@ -1,34 +1,39 @@
-package no.nav.pto.veilarbportefolje.cv;
+package no.nav.pto.veilarbportefolje.cv
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import no.nav.common.types.identer.Fnr;
-import no.nav.pto.veilarbportefolje.database.PostgresTable;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
-import java.sql.Timestamp;
-import static java.time.Instant.now;
-import static no.nav.pto.veilarbportefolje.database.PostgresTable.BRUKER_REGISTRERT_CV.*;
-import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
+import no.nav.common.types.identer.Fnr
+import no.nav.pto.veilarbportefolje.database.PostgresTable.BRUKER_REGISTRERT_CV.*
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Repository
+import java.sql.Timestamp
+import java.time.Instant
 
-@Slf4j
 @Repository
-@RequiredArgsConstructor
-public class CVRepositoryV2 {
-    private final JdbcTemplate db;
-
-    public int upsertCvRegistrert(Fnr fnr, Timestamp cvSistEndret, boolean cvEksisterer) {
-        return db.update("""
-                        INSERT INTO bruker_registrert_cv
-                        (FNR, CV_EKSISTERER, CV_SIST_ENDRET, SISTE_MELDING_MOTTATT) VALUES (?, ?, ?, ?)
-                        ON CONFLICT (FNR) DO UPDATE SET (CV_EKSISTERER, CV_SIST_ENDRET, SISTE_MELDING_MOTTATT)
-                        = (excluded.cv_eksisterer, excluded.cv_sist_endret, excluded.siste_melding_mottatt)
-                        """,
-                fnr.get(), cvEksisterer, cvSistEndret, Timestamp.from(now()));
+class CVRepositoryV2(
+    private val db: JdbcTemplate
+) {
+    fun upsertCvRegistrert(fnr: Fnr, cvSistEndret: Timestamp?, cvEksisterer: Boolean): Int {
+        return db.update(
+            """
+            INSERT INTO $TABLE_NAME
+            ($FNR, $CV_EKSISTERER, $CV_SIST_ENDRET, $SISTE_MELDING_MOTTATT) VALUES (?, ?, ?, ?)
+            ON CONFLICT ($FNR) DO UPDATE SET ($CV_EKSISTERER, $CV_SIST_ENDRET, $SISTE_MELDING_MOTTATT)
+            = (excluded.$CV_EKSISTERER, excluded.$CV_SIST_ENDRET, excluded.$SISTE_MELDING_MOTTATT)
+            """,
+            fnr.get(), cvEksisterer, cvSistEndret, Timestamp.from(Instant.now())
+        )
     }
 
-    public void slettCvRegistrert(Fnr fnr) {
-        secureLog.info("Sletter informasjon om at CV finnes for bruker med fnr {}", fnr);
-        db.update(String.format("DELETE FROM %s WHERE %s = ?", PostgresTable.BRUKER_REGISTRERT_CV.TABLE_NAME, FNR), fnr.get());
+    fun slettCvRegistrert(fnrIdenter: List<Fnr>): List<Fnr> {
+        if (fnrIdenter.isEmpty()) {
+            return emptyList()
+        }
+        return db.query(
+            "DELETE FROM $TABLE_NAME WHERE $FNR = ANY (?::varchar[]) RETURNING $FNR",
+            { rs, _ -> Fnr.of(rs.getString(FNR)) },
+            fnrListParam(fnrIdenter)
+        )
     }
+
+    private fun fnrListParam(fnrIdenter: List<Fnr>): String =
+        fnrIdenter.joinToString(separator = ",", prefix = "{", postfix = "}") { it.get() }
 }
