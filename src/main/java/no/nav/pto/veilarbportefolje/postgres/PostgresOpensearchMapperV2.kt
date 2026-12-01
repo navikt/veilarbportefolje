@@ -4,6 +4,7 @@ import no.nav.common.types.identer.Fnr
 import no.nav.poao_tilgang.client.NorskIdent
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.ArbeidssoekerregisterRepository
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.toArbeidssoekerregisteretForOpensearch
+import no.nav.pto.veilarbportefolje.cv.CVRepositoryV2
 import no.nav.pto.veilarbportefolje.domene.HuskelappForBruker
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.SykmeldtForOpensearch
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriRepository
@@ -35,6 +36,7 @@ class PostgresOpensearchMapperV2(
     private val sykmeldtRepository: SykmeldtRepository,
     private val arbeidssoekerregisterRepository: ArbeidssoekerregisterRepository,
     private val skjermingRepository: SkjermingRepository,
+    private val cvRepositoryV2: CVRepositoryV2,
 ) {
 
     fun flettInnData(brukere: List<PortefoljebrukerOpensearchModell>) {
@@ -45,6 +47,27 @@ class PostgresOpensearchMapperV2(
         flettInnSykmeldt(brukere, fnrIdenterPerBruker)
         flettInnArbeidssoekerregisteret(brukere, fnrIdenterPerBruker)
         flettInnSkjerming(brukere, fnrIdenterPerBruker)
+        flettInnCv(brukere, fnrIdenterPerBruker)
+    }
+
+    private fun flettInnCv(
+        brukere: List<PortefoljebrukerOpensearchModell>,
+        fnrIdenterPerBruker: Map<NorskIdent, List<NorskIdentMedHistorikk>>
+    ) {
+        val cvPerIdent = cvRepositoryV2.hentCvPerIdent(alleIdenter(fnrIdenterPerBruker))
+
+        brukere.forEach { bruker ->
+            val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
+            val cv = velgDataForPrioritertIdent(
+                "cv",
+                bruker.fnr,
+                identer,
+                cvPerIdent,
+                { it.sisteMeldingMottatt ?: LocalDateTime.MIN }
+            )
+
+            bruker.cv_eksistere = cv?.cvEksisterer ?: false
+        }
     }
 
     private fun flettInnArbeidssoekerregisteret(

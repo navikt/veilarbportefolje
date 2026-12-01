@@ -2,13 +2,13 @@ package no.nav.pto.veilarbportefolje.postgres
 
 import no.nav.common.types.identer.Fnr
 import no.nav.common.types.identer.NorskIdent
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.Profileringsresultat
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.Utdanning
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.ArbeidssoekerregisterRepository
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.AggregertPeriodeEntity
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.Profileringsresultat
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.Utdanning
 import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest
-import no.nav.pto.veilarbportefolje.database.PostgresTable.ARBEIDSSOEKERREGISTER_DATA
-import no.nav.pto.veilarbportefolje.database.PostgresTable.HENDELSE
+import no.nav.pto.veilarbportefolje.cv.CVRepositoryV2
+import no.nav.pto.veilarbportefolje.database.PostgresTable.*
 import no.nav.pto.veilarbportefolje.hendelsesfilter.HendelseRepository
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
 import no.nav.pto.veilarbportefolje.hendelsesfilter.genererRandomHendelse
@@ -44,6 +44,7 @@ class PostgresOpensearchMapperV2Test(
     @param:Autowired val jdbcTemplate: JdbcTemplate,
     @param:Autowired val sykmeldtRepository: SykmeldtRepository,
     @param:Autowired val arbeidssoekerregisterRepository: ArbeidssoekerregisterRepository,
+    @param:Autowired val cvRepositoryV2: CVRepositoryV2,
 ) {
 
     @BeforeEach
@@ -52,6 +53,7 @@ class PostgresOpensearchMapperV2Test(
         jdbcTemplate.update("TRUNCATE TABLE fargekategori")
         jdbcTemplate.update("TRUNCATE TABLE bruker_identer")
         jdbcTemplate.update("TRUNCATE TABLE nom_skjerming")
+        jdbcTemplate.update("TRUNCATE TABLE ${BRUKER_REGISTRERT_CV.TABLE_NAME}")
         jdbcTemplate.update("TRUNCATE TABLE ${HENDELSE.TABLE_NAME}")
         jdbcTemplate.update("TRUNCATE TABLE ${ARBEIDSSOEKERREGISTER_DATA.TABLE_NAME}")
     }
@@ -263,6 +265,37 @@ class PostgresOpensearchMapperV2Test(
 
         assertThat(bruker.egen_ansatt).isTrue()
         assertThat(bruker.skjermet_til).isEqualTo(skjermetTil)
+    }
+
+    @Test
+    fun `flettInnCv skal finne cv lagret på historisk fnr`() {
+        val fnr = randomFnr().get()
+        val historiskFnr = randomFnr().get()
+        lagreIdenter(fnr, historisk = listOf(historiskFnr))
+        cvRepositoryV2.upsertCvRegistrert(Fnr.of(historiskFnr), null, true)
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.cv_eksistere).isTrue()
+    }
+
+    @Test
+    fun `flettInnCv skal sette false når bruker ikke har cv`() {
+        val fnr_cv_false = randomFnr().get()
+        val fnr_ikke_cv_i_tabellen = randomFnr().get()
+        lagreIdenter(fnr_cv_false)
+        lagreIdenter(fnr_ikke_cv_i_tabellen)
+        cvRepositoryV2.upsertCvRegistrert(Fnr.of(fnr_cv_false), null, false)
+
+        val brukere = listOf(
+            PortefoljebrukerOpensearchModell(fnr = fnr_cv_false),
+            PortefoljebrukerOpensearchModell(fnr = fnr_ikke_cv_i_tabellen)
+        )
+        postgresOpensearchMapperV2.flettInnData(brukere)
+
+        assertThat(brukere[0].cv_eksistere).isFalse()
+        assertThat(brukere[1].cv_eksistere).isFalse()
     }
 
     private fun lagreSkjerming(

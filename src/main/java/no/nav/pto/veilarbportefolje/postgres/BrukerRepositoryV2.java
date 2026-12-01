@@ -79,7 +79,6 @@ public class BrukerRepositoryV2 {
                        UTKAST_14A_STATUS.VEDTAKSTATUS                           as UTKAST_14A_STATUS_VEDTAKSTATUS,
                        UTKAST_14A_STATUS.ANSVARLIG_VEILDERNAVN                  as UTKAST_14A_STATUS_ANSVARLIG_VEILDERNAVN,
                        UTKAST_14A_STATUS.ENDRET_TIDSPUNKT                       as UTKAST_14A_STATUS_ENDRET_TIDSPUNKT,
-                       BRUKER_REGISTRERT_CV.CV_EKSISTERER                       as BRUKER_CV_CV_EKSISTERER,
                        YTELSE_STATUS_FOR_BRUKER.YTELSE                          as YTELSE_STATUS_FOR_BRUKER_YTELSE,
                        YTELSE_STATUS_FOR_BRUKER.AAPMAXTIDUKE                    as YTELSE_STATUS_FOR_BRUKER_AAPMAXTIDUKE,
                        YTELSE_STATUS_FOR_BRUKER.AAPUNNTAKDAGERIGJEN             as YTELSE_STATUS_FOR_BRUKER_AAPUNNTAKDAGERIGJEN,
@@ -94,7 +93,6 @@ public class BrukerRepositoryV2 {
                          left join BRUKER_DATA                                  on BRUKER_DATA.FREG_IDENT = AKTIVE_IDENTER.FNR
                          left join DIALOG                                       on DIALOG.AKTOERID = AKTIVE_IDENTER.AKTORID
                          left join UTKAST_14A_STATUS                            on UTKAST_14A_STATUS.AKTOERID = AKTIVE_IDENTER.AKTORID
-                         left join BRUKER_REGISTRERT_CV                         on BRUKER_REGISTRERT_CV.FNR = AKTIVE_IDENTER.FNR
                          left join YTELSE_STATUS_FOR_BRUKER                     on YTELSE_STATUS_FOR_BRUKER.AKTOERID = AKTIVE_IDENTER.AKTORID
                          left join AO_KONTOR                                    on AO_KONTOR.AKTORID = AKTIVE_IDENTER.AKTORID
                          where AKTIVE_IDENTER.AKTORID = any (?::varchar[])
@@ -153,7 +151,6 @@ public class BrukerRepositoryV2 {
         PortefoljebrukerOpensearchModell brukerOpensearchModell = new PortefoljebrukerOpensearchModell();
         brukerOpensearchModell.setFnr(fnr);
         brukerOpensearchModell.setAktoer_id(rs.getString(OPPFOLGING_DATA_AKTOERID));
-        brukerOpensearchModell.setCv_eksistere(rs.getBoolean(BRUKER_CV_CV_EKSISTERER));
         brukerOpensearchModell.setOppfolging(rs.getBoolean(OPPFOLGING_DATA_OPPFOLGING));
         brukerOpensearchModell.setNy_for_veileder(rs.getBoolean(OPPFOLGING_DATA_NY_FOR_VEILEDER));
         brukerOpensearchModell.setTildelt_tidspunkt(toLocalDateTimeOrNull(rs.getTimestamp(OPPFOLGING_DATA_TILDELT_TIDSPUNKT)));

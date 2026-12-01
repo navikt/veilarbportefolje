@@ -34,6 +34,23 @@ class CVRepositoryV2(
         )
     }
 
+    fun hentCvPerIdent(fnrs: List<String>): Map<String, CvRegistrertEntity> {
+        if (fnrs.isEmpty()) return emptyMap()
+
+        return db.query(
+            "SELECT $FNR, $CV_EKSISTERER, $CV_SIST_ENDRET, $SISTE_MELDING_MOTTATT FROM $TABLE_NAME WHERE $FNR = ANY (?::varchar[])",
+            { rs, _ ->
+                CvRegistrertEntity(
+                    fnr = rs.getString(FNR),
+                    cvEksisterer = rs.getBoolean(CV_EKSISTERER),
+                    cvSistEndret = rs.getTimestamp(CV_SIST_ENDRET)?.toLocalDateTime(),
+                    sisteMeldingMottatt = rs.getTimestamp(SISTE_MELDING_MOTTATT)?.toLocalDateTime(),
+                )
+            },
+            fnrs.joinToString(",", "{", "}")
+        ).associateBy { it.fnr }
+    }
+
     private fun fnrListParam(fnrIdenter: List<Fnr>): String =
         fnrIdenter.joinToString(separator = ",", prefix = "{", postfix = "}") { it.get() }
 }
