@@ -119,7 +119,7 @@ class OpensearchIndexerPaDatafelt(
         update(aktorId, content, "Oppdaterte siste endring, kategori ${kategori.name} er nå sett")
     }
 
-    fun updateCvEksistere(aktoerId: AktorId, cvEksistere: Boolean) {
+    fun updateCvEksisterer(aktoerId: AktorId, cvEksistere: Boolean) {
         val content = XContentFactory.jsonBuilder()
             .startObject()
             .field(DatafeltKeys.CV.CV_EKSISTERE, cvEksistere)

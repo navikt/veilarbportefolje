@@ -91,7 +91,7 @@ public class OppfolgingAvsluttetService {
         ungdomsprogramService.slettUngdomsprogramData(aktorId, maybeFnr);
         uforetrygdService.slettUforetrygdData(aktorId, maybeFnr);
         sykmeldtService.slettSykmeldtData(aktorId, maybeFnr);
-        cvServiceV2.slettCvData(aktorId, maybeFnr);
+        cvServiceV2.slettCvDataVedAvsluttOppfolging(aktorId, maybeFnr);
         arbeidssoekerregisterService.slettArbeidssoekerregisterDataVedAvsluttOppfolging(aktorId, maybeFnr);
         opensearchIndexer.slettDokumenter(List.of(aktorId));
         secureLog.info("Bruker: {} har avsluttet oppfølging og er slettet", aktorId);
