@@ -19,6 +19,7 @@ import no.nav.pto.veilarbportefolje.persononinfo.domene.NorskIdentMedHistorikk
 import no.nav.pto.veilarbportefolje.skjerming.SkjermingRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.domene.SykmeldtEntity
+import no.nav.pto.veilarbportefolje.tiltakshendelse.TiltakshendelseRepository
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -37,6 +38,7 @@ class PostgresOpensearchMapperV2(
     private val arbeidssoekerregisterRepository: ArbeidssoekerregisterRepository,
     private val skjermingRepository: SkjermingRepository,
     private val cvRepositoryV2: CVRepositoryV2,
+    private val tiltakshendelseRepository: TiltakshendelseRepository,
 ) {
 
     fun flettInnData(brukere: List<PortefoljebrukerOpensearchModell>) {
@@ -48,6 +50,25 @@ class PostgresOpensearchMapperV2(
         flettInnArbeidssoekerregisteret(brukere, fnrIdenterPerBruker)
         flettInnSkjerming(brukere, fnrIdenterPerBruker)
         flettInnCv(brukere, fnrIdenterPerBruker)
+        flettInnEldsteTiltakshendelse(brukere, fnrIdenterPerBruker)
+    }
+
+    // Tiltakshendelser er gyldige uavhengig av hvilken ident de er lagret på, så vi velger eldste på tvers av alle identer.
+    private fun flettInnEldsteTiltakshendelse(
+        brukere: List<PortefoljebrukerOpensearchModell>,
+        fnrIdenterPerBruker: Map<NorskIdent, List<NorskIdentMedHistorikk>>
+    ) {
+        val tiltakshendelserPerIdent = tiltakshendelseRepository
+            .hentTiltakshendelserForIdenter(alleIdenter(fnrIdenterPerBruker))
+            .groupBy { it.fnr().get() }
+
+        brukere.forEach { bruker ->
+            val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
+            val eldsteTiltakshendelseForAlleIdenter = identer
+                .flatMap { tiltakshendelserPerIdent[it.fnr] ?: emptyList() }
+                .minByOrNull { it.opprettet() ?: LocalDateTime.MAX }
+            bruker.tiltakshendelse = eldsteTiltakshendelseForAlleIdenter
+        }
     }
 
     private fun flettInnCv(

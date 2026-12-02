@@ -44,7 +44,7 @@ class TiltakshendelseRepositoryTest {
         KafkaTiltakshendelse kafkaData = new KafkaTiltakshendelse(id, true, opprettet, tekst, lenke, Tiltakstype.ARBFORB, fnr, Avsender.KOMET);
         Tiltakshendelse expected = new Tiltakshendelse(id, opprettet, tekst, lenke, Tiltakstype.ARBFORB, fnr);
 
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(kafkaData));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(kafkaData, List.of(kafkaData.fnr())));
 
         List<Tiltakshendelse> tiltakshendelser = repository.hentAlleTiltakshendelser();
         assert (tiltakshendelser.size() == 1);
@@ -62,7 +62,7 @@ class TiltakshendelseRepositoryTest {
         KafkaTiltakshendelse kafkaData = new KafkaTiltakshendelse(id, true, opprettet, tekst, lenke, Tiltakstype.NORSKOPPLAERING_GRUNNLEGGENDE_FERDIGHETER_FOV, fnr, Avsender.KOMET);
         Tiltakshendelse expected = new Tiltakshendelse(id, opprettet, tekst, lenke, Tiltakstype.NORSKOPPLAERING_GRUNNLEGGENDE_FERDIGHETER_FOV, fnr);
 
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(kafkaData));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(kafkaData, List.of(kafkaData.fnr())));
 
         List<Tiltakshendelse> tiltakshendelser = repository.hentAlleTiltakshendelser();
         assert (tiltakshendelser.size() == 1);
@@ -82,8 +82,8 @@ class TiltakshendelseRepositoryTest {
         KafkaTiltakshendelse oppdatertKafkaData = new KafkaTiltakshendelse(id, true, opprettet.plusDays(1), tekst, lenke, Tiltakstype.ARBFORB, fnr, Avsender.KOMET);
         Tiltakshendelse expected = new Tiltakshendelse(id, opprettet, tekst, lenke, Tiltakstype.ARBFORB, fnr);
 
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(gammelKafkaData));
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(oppdatertKafkaData));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(gammelKafkaData, List.of(gammelKafkaData.fnr())));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(oppdatertKafkaData, List.of(oppdatertKafkaData.fnr())));
 
         List<Tiltakshendelse> tiltakshendelser = repository.hentAlleTiltakshendelser();
         assert (tiltakshendelser.size() == 1);
@@ -105,14 +105,14 @@ class TiltakshendelseRepositoryTest {
         KafkaTiltakshendelse oppdatertMedNyttFnrKafkaData = new KafkaTiltakshendelse(id, true, opprettet.plusDays(2), tekst, lenke, Tiltakstype.GRUFAGYRKE, nyttFnr, Avsender.KOMET);
         Tiltakshendelse expected = new Tiltakshendelse(id, opprettet.plusDays(1), oppdatertTekst, lenke, Tiltakstype.JOBBK, fnr);
 
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(gammelKafkaData));
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(oppdatertKafkaData));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(gammelKafkaData, List.of(gammelKafkaData.fnr())));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(oppdatertKafkaData, List.of(oppdatertKafkaData.fnr())));
 
         List<Tiltakshendelse> tiltakshendelser = repository.hentAlleTiltakshendelser();
         assert (tiltakshendelser.size() == 1);
         assert (tiltakshendelser.getFirst().tekst().equals(expected.tekst()));
 
-        assertThrowsExactly(TiltakshendelseTilhorerIkkePersonException.class, () -> repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(oppdatertMedNyttFnrKafkaData));
+        assertThrowsExactly(TiltakshendelseTilhorerIkkePersonException.class, () -> repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(oppdatertMedNyttFnrKafkaData, List.of(oppdatertMedNyttFnrKafkaData.fnr())));
     }
 
     @Test
@@ -128,8 +128,8 @@ class TiltakshendelseRepositoryTest {
         KafkaTiltakshendelse hendelsePaEnPerson = new KafkaTiltakshendelse(id, true, opprettet, tekst, tekst, Tiltakstype.INDOPPFAG, fnr, Avsender.KOMET);
         KafkaTiltakshendelse nyHendelsePaSammePerson = new KafkaTiltakshendelse(idNyMelding, true, opprettetNyMelding, tekst, lenke, Tiltakstype.DIGIOPPARB, fnr, Avsender.KOMET);
 
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaEnPerson));
-        assertFalse(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(nyHendelsePaSammePerson));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaEnPerson, List.of(hendelsePaEnPerson.fnr())));
+        assertFalse(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(nyHendelsePaSammePerson, List.of(nyHendelsePaSammePerson.fnr())));
 
         List<Tiltakshendelse> tiltakshendelser = repository.hentAlleTiltakshendelser();
         assert (tiltakshendelser.size() == 2);
@@ -145,12 +145,12 @@ class TiltakshendelseRepositoryTest {
 
         KafkaTiltakshendelse hendelsePaEnPerson = new KafkaTiltakshendelse(id, true, opprettet, tekst, lenke, Tiltakstype.GRUPPEAMO, fnr, Avsender.KOMET);
 
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaEnPerson));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaEnPerson, List.of(hendelsePaEnPerson.fnr())));
 
         List<Tiltakshendelse> tiltakshendelser = repository.hentAlleTiltakshendelser();
         assert (tiltakshendelser.size() == 1);
 
-        assertNull(repository.slettTiltakshendelseOgHentEldste(id, fnr));
+        assertNull(repository.slettTiltakshendelseOgHentEldste(id, List.of(fnr)));
 
         List<Tiltakshendelse> tiltakshendelserEtterInaktivMelding = repository.hentAlleTiltakshendelser();
         assert (tiltakshendelserEtterInaktivMelding.isEmpty());
@@ -169,13 +169,13 @@ class TiltakshendelseRepositoryTest {
         KafkaTiltakshendelse hendelsePaEnPerson = new KafkaTiltakshendelse(id, true, opprettet, tekst, tekst, Tiltakstype.ARBFORB, fnr, Avsender.KOMET);
         KafkaTiltakshendelse nyHendelsePaSammePerson = new KafkaTiltakshendelse(idNyMelding, true, opprettetNyMelding, tekst, lenke, Tiltakstype.ARBRRHDAG, fnr, Avsender.KOMET);
 
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaEnPerson));
-        assertFalse(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(nyHendelsePaSammePerson));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaEnPerson, List.of(hendelsePaEnPerson.fnr())));
+        assertFalse(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(nyHendelsePaSammePerson, List.of(nyHendelsePaSammePerson.fnr())));
 
         List<Tiltakshendelse> tiltakshendelser = repository.hentAlleTiltakshendelser();
         assert (tiltakshendelser.size() == 2);
 
-        Tiltakshendelse eldsteTiltakshendelse = repository.slettTiltakshendelseOgHentEldste(id, fnr);
+        Tiltakshendelse eldsteTiltakshendelse = repository.slettTiltakshendelseOgHentEldste(id, List.of(fnr));
         assert (eldsteTiltakshendelse != null);
         assertEquals(eldsteTiltakshendelse.id(), idNyMelding);
     }
@@ -198,11 +198,11 @@ class TiltakshendelseRepositoryTest {
         KafkaTiltakshendelse tiltakshendelse3 = new KafkaTiltakshendelse(id3, true, opprettet3, "Forslag: endre varighet", "http.cat/204", Tiltakstype.VASV, fnr, Avsender.KOMET);
 
         // Lagrar hendelsane i motsett rekkefølgje av oppretta-tidspunktet
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelse1));
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelse2));
-        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelse3));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelse1, List.of(tiltakshendelse1.fnr())));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelse2, List.of(tiltakshendelse2.fnr())));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelse3, List.of(tiltakshendelse3.fnr())));
 
-        Tiltakshendelse eldsteTiltakshendelse = repository.hentEldsteTiltakshendelse(fnr);
+        Tiltakshendelse eldsteTiltakshendelse = repository.hentEldsteTiltakshendelse(List.of(fnr));
         assert (eldsteTiltakshendelse.id().equals(id3));
     }
 
@@ -210,6 +210,51 @@ class TiltakshendelseRepositoryTest {
     public void kanBeOmEldsteHendelseForBrukerUtenHendelse() {
         Fnr fnr = Fnr.of("11223312345");
 
-        assertDoesNotThrow(() ->repository.hentEldsteTiltakshendelse(fnr));
+        assertDoesNotThrow(() ->repository.hentEldsteTiltakshendelse(List.of(fnr)));
+    }
+
+    @Test
+    void kanOppdatereTiltakshendelseLagretPaHistoriskFnr() {
+        UUID id = UUID.randomUUID();
+        LocalDateTime opprettet = LocalDateTime.now();
+        Fnr historiskFnr = Fnr.of("11223312345");
+        Fnr nyttFnr = Fnr.of("12345112233");
+
+        KafkaTiltakshendelse hendelsePaHistoriskFnr = new KafkaTiltakshendelse(id, true, opprettet, "Gammel tekst", "http.cat/200", Tiltakstype.ARBFORB, historiskFnr, Avsender.KOMET);
+        KafkaTiltakshendelse hendelsePaNyttFnr = new KafkaTiltakshendelse(id, true, opprettet, "Ny tekst", "http.cat/200", Tiltakstype.ARBFORB, nyttFnr, Avsender.KOMET);
+
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaHistoriskFnr, List.of(historiskFnr)));
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaNyttFnr, List.of(nyttFnr, historiskFnr)));
+
+        List<Tiltakshendelse> tiltakshendelser = repository.hentAlleTiltakshendelser();
+        assertEquals(1, tiltakshendelser.size());
+        assertEquals("Ny tekst", tiltakshendelser.getFirst().tekst());
+        assertEquals(nyttFnr, tiltakshendelser.getFirst().fnr());
+    }
+
+    @Test
+    void eldsteTiltakshendelseHentesPaTversAvAlleFnrIdenter() {
+        Fnr historiskFnr = Fnr.of("11223312345");
+        Fnr nyttFnr = Fnr.of("12345112233");
+        UUID idPaHistoriskFnr = UUID.randomUUID();
+        UUID idPaNyttFnr = UUID.randomUUID();
+
+        KafkaTiltakshendelse eldstPaHistoriskFnr = new KafkaTiltakshendelse(idPaHistoriskFnr, true, LocalDateTime.of(2022, 6, 1, 12, 0), "tekst", "http.cat/200", Tiltakstype.ARBFORB, historiskFnr, Avsender.KOMET);
+        KafkaTiltakshendelse nyerePaNyttFnr = new KafkaTiltakshendelse(idPaNyttFnr, true, LocalDateTime.of(2024, 6, 1, 12, 0), "tekst", "http.cat/200", Tiltakstype.ARBFORB, nyttFnr, Avsender.KOMET);
+
+        assertTrue(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(eldstPaHistoriskFnr, List.of(historiskFnr)));
+        assertFalse(repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(nyerePaNyttFnr, List.of(nyttFnr, historiskFnr)));
+
+        assertEquals(idPaHistoriskFnr, repository.hentEldsteTiltakshendelse(List.of(nyttFnr, historiskFnr)).id());
+
+        Tiltakshendelse eldsteEtterSlett = repository.slettTiltakshendelseOgHentEldste(idPaHistoriskFnr, List.of(nyttFnr, historiskFnr));
+        assertNotNull(eldsteEtterSlett);
+        assertEquals(idPaNyttFnr, eldsteEtterSlett.id());
+        assertEquals(1, repository.hentAlleTiltakshendelser().size());
+    }
+
+    @Test
+    void kanBeOmEldsteHendelseUtenIdenter() {
+        assertNull(repository.hentEldsteTiltakshendelse(List.of()));
     }
 }

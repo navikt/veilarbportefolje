@@ -4,6 +4,8 @@ import no.nav.common.types.identer.AktorId;
 import no.nav.common.types.identer.Fnr;
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell;
 import no.nav.pto.veilarbportefolje.oppfolging.OppfolgingRepositoryV2;
+import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository;
+import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent;
 import no.nav.pto.veilarbportefolje.service.BrukerServiceV2;
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Avsender;
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakshendelse;
@@ -24,6 +26,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId;
+import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr;
 import static org.mockito.Mockito.when;
 
 class TiltakshendelseServiceTest extends EndToEndTest {
@@ -33,6 +37,8 @@ class TiltakshendelseServiceTest extends EndToEndTest {
     private TiltakshendelseService service;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private PdlIdentRepository pdlIdentRepository;
     @MockitoBean
     private BrukerServiceV2 brukerServiceV2;
     @MockitoBean
@@ -145,5 +151,44 @@ class TiltakshendelseServiceTest extends EndToEndTest {
         assert (tiltakshendelserEtterSlett.size() == 1);
         final PortefoljebrukerOpensearchModell brukerEtterSlettIOpensearch = opensearchTestClient.hentBrukerFraOpensearch(aktorId);
         assertThat(Objects.requireNonNull(brukerEtterSlettIOpensearch.getTiltakshendelse()).id()).isEqualTo(hendelseId2);
+    }
+
+    @Test
+    public void skalHandtereTiltakshendelseLagretPaHistoriskFnr() throws JSONException {
+        UUID idPaHistoriskFnr = UUID.randomUUID();
+        UUID idPaNyttFnr = UUID.randomUUID();
+        LocalDateTime opprettetHistorisk = LocalDateTime.now().minusDays(1);
+        LocalDateTime opprettetNy = LocalDateTime.now();
+        String tekst = "Forslag: endre varighet";
+        String lenke = "http.cat/200";
+        Fnr fnr = randomFnr();
+        Fnr historiskFnr = randomFnr();
+        AktorId aktorId = randomAktorId();
+        pdlIdentRepository.upsertIdenter(List.of(
+                new PDLIdent(aktorId.get(), false, PDLIdent.Gruppe.AKTORID),
+                new PDLIdent(fnr.get(), false, PDLIdent.Gruppe.FOLKEREGISTERIDENT),
+                new PDLIdent(historiskFnr.get(), true, PDLIdent.Gruppe.FOLKEREGISTERIDENT)
+        ));
+        when(brukerServiceV2.hentAktorId(fnr)).thenReturn(Optional.of(aktorId));
+        when(oppfolgingRepositoryV2.erUnderOppfolgingOgErAktivIdent(aktorId)).thenReturn(Boolean.TRUE);
+        opensearchTestClient.createUserInOpensearch(aktorId);
+
+        KafkaTiltakshendelse hendelsePaHistoriskFnr = new KafkaTiltakshendelse(idPaHistoriskFnr, true, opprettetHistorisk, tekst, lenke, Tiltakstype.ARBFORB, historiskFnr, Avsender.KOMET);
+        repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(hendelsePaHistoriskFnr, List.of(historiskFnr));
+
+        KafkaTiltakshendelse hendelsePaNyttFnr = new KafkaTiltakshendelse(idPaNyttFnr, true, opprettetNy, tekst, lenke, Tiltakstype.ARBFORB, fnr, Avsender.KOMET);
+        service.behandleKafkaMeldingLogikk(hendelsePaNyttFnr);
+
+        assertThat(repository.hentAlleTiltakshendelser().size()).isEqualTo(2);
+        assertThat(repository.hentEldsteTiltakshendelse(List.of(fnr, historiskFnr)).id()).isEqualTo(idPaHistoriskFnr);
+
+        KafkaTiltakshendelse slettHendelsePaHistoriskFnr = new KafkaTiltakshendelse(idPaHistoriskFnr, false, opprettetHistorisk, tekst, lenke, Tiltakstype.ARBFORB, fnr, Avsender.KOMET);
+        service.behandleKafkaMeldingLogikk(slettHendelsePaHistoriskFnr);
+
+        List<Tiltakshendelse> tiltakshendelserEtterSlett = repository.hentAlleTiltakshendelser();
+        assertThat(tiltakshendelserEtterSlett.size()).isEqualTo(1);
+        assertThat(tiltakshendelserEtterSlett.getFirst().id()).isEqualTo(idPaNyttFnr);
+        final PortefoljebrukerOpensearchModell brukerEtterSlett = opensearchTestClient.hentBrukerFraOpensearch(aktorId);
+        assertThat(Objects.requireNonNull(brukerEtterSlett.getTiltakshendelse()).id()).isEqualTo(idPaNyttFnr);
     }
 }
