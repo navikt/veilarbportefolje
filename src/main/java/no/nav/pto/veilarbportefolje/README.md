@@ -1,0 +1,298 @@
+# Rutiner for å bygge filtre
+
+Denne guiden oppsummerer hvordan vi bygger et nytt filter i veilarbportefolje – fra data kommer inn, til de lagres i
+Postgres, skrives til OpenSearch, filtreres på og til slutt vises i frontend.
+
+Hver datakilde har typisk egen pakke med strukturen:
+
+```
+<datakilde>/
+  <Datakilde>Client.kt       // REST-klient mot API
+  <Datakilde>Service.kt      // forretningslogikk, Kafka-håndtering, oppdatering av OpenSearch
+  <Datakilde>Repository.kt   // lesing/skriving mot Postgres
+  domene/                    // entiteter (rader fra databasen) og enums
+  dto/                       // request/response- og Kafka-DTO-er
+```
+
+### Beskrivelse i servicen
+
+Alle servicer skal ha en kommentar over klassen som beskriver:
+
+- **Domenet:** hva dataene er, og hvilke brukere de gjelder.
+- **Data inn:** kilde (Kafka-topic, API, cron-jobb, oppfølging start), og om Kafka-meldingen bare er en trigger for
+  API-oppslag.
+- **Data ut:** hvor dataene lagres (tabell) og hvilke felt som oppdateres i OpenSearch.
+- **Når data slettes:** f.eks. når oppfølging avsluttes, når perioden er utløpt eller når bruker ikke lenger finnes i
+  API-responsen.
+- **Annet nyttig:** forretningsregler (f.eks. hva som regnes som gjeldende), midlertidige løsninger, kjente
+  begrensninger og hvilket team som eier datakilden.
+
+```kotlin
+/**
+ * Håndterer behandling av Kafka-meldinger fra [Topic.SYKMELDT_TOPIC] (eid av teamsykefravr).
+ *
+ * Domene: Sykmeldtperioder for brukere under oppfølging, både med og uten arbeidsgiver.
+ *
+ * Data inn: Kafka-meldingen brukes kun som trigger for å hente sykmeldtperioder fra isoppfolgingstilfelle.
+ * Data hentes også ved oppfølging start og ved batchjobb fra admin.
+ *
+ * Data ut: Gjeldende periode lagres i SYKMELDT-tabellen og skrives til feltet `sykmeldt` i OpenSearch.
+ *
+ * Sletting: Perioden slettes når bruker ikke lenger er sykmeldt, når perioden er utenfor
+ * oppfølgingsperioden eller når oppfølging avsluttes.
+ */
+@Service
+class SykmeldtService(...)
+```
+
+---
+
+## 1. Data - inngang og utgang
+
+Ulike domener får inn data på ulike måter:
+
+| Variant                 | Eksempel                             | Data inngang                                                                                                                       | Data utgang                                                                                                                                                                                                                                                                          |
+|-------------------------|--------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Kun Kafka               | Hendelsesfilter, tiltakshendelse, CV | Lagre ved start-/endringsmelding. Vurder om det bør være en sjekk på om brukere er under oppfølging.                               | Slett ved stopp-/slettemelding (disse bør gå gjennom selv om bruker ikke er under oppfølging). Vurder om det bør slettes ved oppfølging slutt - dette avhenger av hvordan data kommer inn igjen om en bruker går tilbake til oppføliging, og om produsenten styrer hele flyten selv. |
+| Kun API (cron-jobb)     | Ungdomsprogram                       | Cron-jobb henter data jevnlig. Lagre kun for brukere under oppfølging og innenfor oppfølgingsperioden.                             | Slett når bruker ikke lenger er i API-responsen, er utenfor oppfølgingsperioden eller oppfølging avsluttes.                                                                                                                                                                          |
+| Kafka som trigger + API | Sykmeldt, AAP, dagpenger             | Kafka-melding trigger API-oppslag. Hent også ved oppfølging start, og vurder en batchjobb for første innlasting (adminController). | Slett når API ikke gir gjeldende data i oppfølgingsperioden, og ved oppfølging slutt.                                                                                                                                                                                                |
+| Kafka (med data) + API  | Arbeidssøkerregisteret               | Lagre data fra Kafka. Bruk API ved oppfølging start og evt batchjobb.                                                              | Slett ved oppfølging slutt, og når Kafka-meldingen sier at dataene ikke lenger gjelder.                                                                                                                                                                                              |
+
+Velg bevisst når data hentes inn og når de slettes. Vi skal helst kun ha data for brukere under oppfølging, men for noen
+domener må vi ta vare på alt.
+Ta stilling til:
+
+- **Oppfølgingssjekk før lagring:** Skal vi sjekke om bruker er under oppfølging før vi lagrer,
+  eller sender produsenten kun data for brukere under oppfølging? For noen domener som kun har kafka må vi ta vare på
+  alt (f eks skjermet-status), mens i de fleste tilfeller trenger vi denne sjekken.
+- **Oppfølging start:** Skal vi hente data når oppfølging starter? Det er nødvendig hvis
+  produsenten ikke sender data på nytt når brukeren kommer under oppfølging, men kun mulig om vi har et API.
+- **Oppfølging slutt:** Skal vi slette data når oppfølging avsluttes? For de uten API må vi i så fall vite at vi får ny
+  melding ved oppfølging start.
+- **Produsenten styrer flyten:** Alternativt styrer produsenten hele livssyklusen selv, f.eks. med START/OPPDATER/STOPP-
+  operasjoner (se `HendelseService`). Da må vi vite hvordan produsenten håndterer oppfølging start og slutt.
+- **Gyldighet:** Skal data utenfor oppfølgingsperioden eller med utløpt sluttdato ignoreres eller slettes?
+- **Første innlasting:** Trenger vi en batchjobb for å laste inn data for alle eksisterende brukere? For API har vi
+  generisk kode i adminController hvor man kan koble på en ny datakilde. For kafka jobbes det med generisk kode for å
+  kunne lese inn alle meldinger på nytt. Produsenter kan også evt publisere meldinger så man kan lese inn initiell last
+  på den måten.
+
+Beskriv valgene i beskrivelsen over servicen, og dokumenter hvordan dette domenet fungerer.
+
+### API
+
+1. Lag en klient i Kotlin, f.eks. `UngdomsprogramClient`, med `RestClient.baseClient()` og et
+   `Supplier<String>` for machine-to-machine-token.
+2. Registrer klienten som `@Bean` i `config/ClientConfig.java` med
+   `tokenClient.createMachineToMachineToken(<scope>)`.
+3. Legg til URL og scope:
+    - felter i `config/EnvironmentProperties.java`
+    - `app.env.<navn>-url=${<NAVN>_URL}` og `app.env.<navn>-scope=${<NAVN>_SCOPE}` i `application.properties`
+    - env-variabler og `accessPolicy.outbound.rules` i `.nais/application/application-config-{dev,prod}.yaml`
+4. Mock klienten som `@Bean` i `ApplicationConfigTest` (se [Tester](#7-tester)).
+5. Man kan lage en midlertidig dev-only controller for å teste rett mot endepunktet for å teste koblingen. Så kan man
+   [generere token](https://azure-token-generator.intern.dev.nav.no/api/m2m?aud=dev-gcp:obo:veilarbportefolje) og kjøre
+   kallet fra Intellij (scratch.http-fil).
+
+Dersom datakilden ikke har Kafka, lages en cron-jobb (se `UngdomsprogramScheduler`): en `@Component` med
+`@Scheduled(cron = ...)` som returnerer tidlig hvis `!leaderElectionClient.isLeader`, og som fanger og logger
+exceptions.
+
+### Kafka
+
+1. Finn ut hvem om skal eie topicet. Om det er oss, må man gi teamet tilgang i egen fil i mappen .nais/kafka.
+2. Legg til topic i enumen `KafkaConfigCommon.Topic`.
+2. Legg til en `TopicConfig` i `KafkaConfigCommon` med `withLogging()`, `withMetrics(...)`,
+   `withStoreOnFailure(consumerRepository)` og `Deserializers.jsonDeserializer(<Dto>::class.java)`.
+3. Servicen arver `KafkaCommonNonKeyedConsumerService<Dto>` (eller `KafkaCommonKeyedConsumerService`) og
+   implementerer `behandleKafkaMeldingLogikk`.
+
+## 2. Databasestruktur
+
+- Migrasjoner ligger i `src/main/resources/db/postgres/` og følger Flyway-navngivning
+  `V1_<neste nummer>__<beskrivelse>.sql`.
+- Hvilke data man lagrer avhenger av domenet, men i minste fall bør man alltid ha med:
+    - `rad_sist_endret` – timestamp som oppdateres hver gang man endrer noe i raden
+    - `rad_opprettet` - timestamp på når raden først ble lagret
+- For rene kafka-domener er det også lurt å lagre kafka-metadata (nøkkel, partition, offset)
+- Sett alle verdier som er garanterte til "not null" så får vi bedre kontroll på dataene.
+- Som generelt prisnipp er det best å lagre data man får fra produsent mest mulig likt og prosessert. Det gjør sporing
+  og verifisering av data lettere.
+- Tabell- og kolonnenavn legges som konstanter i `database/PostgresTable.java`:
+
+## 3. Skriving til OpenSearch
+
+OpenSearch-dokumentet er `opensearch/domene/PortefoljebrukerOpensearchModell.kt`, med aktørId som dokument-id.
+Det finnes to skriveveier som **begge** må implementeres:
+
+### 3.1 Full indeksering (hele brukeren)
+
+`OpensearchIndexer.flettInnNodvendigData` bygger hele dokumentet ved å flette inn data fra Postgres. Legg til en
+`flettInn<X>`-funksjon i:
+
+- `postgres/PostgresYtelserMapper.kt` for ytelser
+- `postgres/PostgresOpensearchMapperV2.kt` for annet
+
+Disse henter data for alle brukere i bolken i ett oppslag, og velger riktig rad per bruker med
+`velgDataForPrioritertIdent` (se [seksjon 4](#4-håndtering-av-historiske-identer)). Her legges også til logikk på om
+dataene fortsatt er
+gjeldende (f.eks. at sluttdato ikke er passert) og på hva som skal skrives.
+
+### 3.2 Delvis oppdatering (for det spesifikke domenet
+
+Når ny data kommer inn oppdateres kun det aktuelle feltet via `opensearch/OpensearchIndexerPaDatafelt.kt`:
+
+Pass på at logikken her for hva som skrives til opensearch er helt lik som for full indeksering.
+
+### 3.3 Nøstede objekter
+
+Har filteret flere felter som hører sammen, lag en egen nullable klasse i stedet for flere flate felter i
+`PortefoljebrukerOpensearchModell`. På den måten kan man garantere non-null verdier i data klassen, om objektet finnes.
+
+1. Lag en dataklasse i `domene/opensearchmodell/`, f.eks. `UngdomsprogramForOpensearch`, eller bruk en domeneklasse om
+   det gir mening.
+2. Legg til et nullable felt i `PortefoljebrukerOpensearchModell`, f.eks.
+   `var ungdomsprogram: UngdomsprogramForOpensearch? = null`.
+3. Legg til nøkler i `opensearch/domene/DatafeltKeys.kt` basert på property-navn (ikke hardkodede strenger):
+
+   ```kotlin
+   val UNGDOMSPROGRAM = PortefoljebrukerOpensearchModell::ungdomsprogram.name
+   val UNGDOMSPROGRAM_FRA_OG_MED = UngdomsprogramForOpensearch::fraOgMed.name
+   ```
+
+4. Legg til mapping i `src/main/resources/opensearch_settings.json` under `properties` for data som skal brukes til
+   filtrering og sortering:
+
+   ```json
+   "ungdomsprogram": {
+     "properties": {
+       "fraOgMed": { "type": "date" },
+       "harForlengetPeriode": { "type": "boolean" }
+     }
+   }
+   ```
+
+5. Referer til underfelt med punktum: `"$SYKMELDT.$SYKMELDT_HAR_ARBEIDSGIVER"`.
+6. Hele objektet kan slettes med `nullField(...)`, og «har data» kan sjekkes med `existsQuery(UNGDOMSPROGRAM)`.
+
+Endringer i `opensearch_settings.json` krever ny indeksering med nytt alias. Se fremgangsmåten
+i [rot-README](../../../../../../../README.md#opensearch).
+
+### 3.4 Filtrering
+
+1. Lag en enum for filterverdiene i `domene/filtervalg/`, f.eks. `YtelseUngdomsprogram` eller `Sykmeldt`.
+2. Legg til feltet i `Filtervalg.kt`, lag `har<X>Filter()` og ta den med i `harAktiveFilter()`.
+3. Legg til feltet i `lagredefilter/minefilter/AktiveFiltervalg.kt` (både dataklassen og mappingen begge veier), slik
+   at filteret kan lagres i «Mine filter».
+4. Bygg spørringen i `OpensearchFilterQueryBuilder.leggTilManuelleFilter`.
+
+### 3.5 Sortering
+
+1. Legg til verdi i `domene/Sorteringsfelt.java`.
+2. Implementer i `OpensearchSortQueryBuilder.kt`.
+
+---
+
+## 4. Håndtering av historiske identer - FNR
+
+NB! Vi har fortsatt ikke lagt til håndtering av historiske aktørider, men fnr skal nå være på plass for alle domener (per
+2.12.2026)
+
+En person kan ha flere fnr/dnr (historiske identer). Alle identer ligger i `bruker_identer` og hentes via
+`persononinfo/PdlIdentRepository`. Data kan være lagret eller komme inn på en historisk ident, og vi må derfor alltid se
+på alle identene til personen. Man kan hente ut alle fnr-identer i starten av servicen, og så bruke de videre i alle
+transaksjoner.
+
+```kotlin
+    val alleFnrIdenterForBruker = pdlIdentRepository.hentFnrIdenterForBruker(personIdent).identer
+```
+
+### Lagring
+
+Når man henter/mottar data for en person, må man sjekke på evt rader på andre fnr før man lagrer. Evaluer om man skal
+slette rader på historisk ident før man lagrer/upserter ny data (ved fnr som primary key).
+
+```kotlin
+fun upsertSykmeldtperiodeForAktivIdentForBruker(personIdent: String, periode: OppfolgingstilfelleDTO) {
+    val alleFnrIdenterForBruker = pdlIdentRepository.hentFnrIdenterForBruker(personIdent).identer
+    if (alleFnrIdenterForBruker.size > 1) {
+        alleFnrIdenterForBruker.forEach { sykmeldtRepository.slettSykmeldtForBruker(it) }
+    }
+    sykmeldtRepository.upsertSykmeldtperiode(personIdent, periode)
+}
+```
+
+### Sletting
+
+Slett for alle identer, så gamle rader også blir tatt med.
+
+### Lesing ved indeksering
+
+Ved ineksering starter man med aktiv aktørId. Hent så alle fnr (om domenet er lagret på fnr) og hent data for alle
+identer for en bruker.
+
+Bruk hjelpefunksjonene i `postgres/PostgresIdentPrioritering.kt`:
+
+```kotlin
+val fnrIdenterPerBruker = hentFnrIdenterPerBruker(pdlIdentRepository, brukere)
+val dataPerIdent = repository.hent...(alleIdenter(fnrIdenterPerBruker))
+
+brukere.forEach { bruker ->
+    val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
+    val aktuell = velgDataForPrioritertIdent("<datatype>", bruker.fnr, identer, dataPerIdent, Entity::radSistEndret)
+    ...
+}
+```
+
+`velgDataForPrioritertIdent` velger data på aktiv ident først, ellers raden med nyeste `radSistEndret`, og logger en
+advarsel dersom det finnes data på flere identer. Så i hovedsak prioriteres data på aktiv ident om det finnes flere, men
+det er avhengig av domenet (tiltakshendelse tar alltid den eldste på tvers av identer).
+
+### OpenSearch
+
+- Dokumentet er nøklet på aktiv aktørId. Oppdatering på historisk aktørId ignoreres av
+  `OpensearchIndexerPaDatafelt`.
+- Ved identendring (`PdlBrukerdataKafkaService`) slettes dokumenter for inaktive aktørIder og brukeren reindekseres.
+  Dermed plukkes data lagret på historisk ident opp av `flettInn`-funksjonene.
+
+---
+
+## 5. Frontendmodell
+
+API-et returnerer `domene/frontendmodell/PortefoljebrukerFrontendModell.kt`, som mappes fra OpenSearch-modellen i
+`PortefoljebrukerFrontendModellMapper.kt`.
+
+1. Lag en dataklasse i `domene/frontendmodell/`, f.eks. `Sykmeldt` eller `Ungdomsprogram`. Den skal være tilpasset
+   visning i frontend, ikke speile OpenSearch-modellen. Navn og tekster formateres her (f.eks. `"Unntak"`/`"Ordinær"`,
+   `tilFrontendtekst(...)`, `"$antall dager"`).
+2. Legg til feltet i `PortefoljebrukerFrontendModell`.
+3. Lag en `map<X>`-funksjon i mapperen som returnerer `null` hvis OpenSearch-feltet mangler:
+4. Er dataene sensitive, fjern dem i `fjernKonfidensiellInfo`.
+5. Frontendmodellen må også oppdateres i frontend.
+
+---
+
+## 6. Tester
+
+Her får vi lande litt hvordan vi ønsker å gjøre det framover.
+
+---
+
+## Sjekkliste
+
+- [ ] Beskrivelse over servicen: domene, data inn/ut, sletting og annet nyttig
+- [ ] Bevisste valg for innhenting og sletting (oppfølgingssjekk, oppfølging start/slutt, eller produsenten styrer)
+- [ ] Klient + `ClientConfig` + `EnvironmentProperties` + `application.properties` + nais-config
+- [ ] Kafka-topic/consumer eller cron-jobb
+- [ ] Sjekk av oppfølging og oppfølgingsperiode
+- [ ] Hooks i `OppfolgingStartetService`, `OppfolgingAvsluttetService` og batchjobb i `AdminController`
+- [ ] Flyway-migrasjon + `PostgresTable` + repository + entitet med `radSistEndret`
+- [ ] Lagring og sletting på alle identer
+- [ ] Felt/klasse i `PortefoljebrukerOpensearchModell` + `DatafeltKeys` + `opensearch_settings.json`
+- [ ] `flettInn<X>` med `velgDataForPrioritertIdent`
+- [ ] `oppdater<X>`/`slett<X>` i `OpensearchIndexerPaDatafelt`
+- [ ] Filterenum + `Filtervalg` + `AktiveFiltervalg` + `OpensearchFilterQueryBuilder` (+ `ingenYtelser`)
+- [ ] Ev. `Sorteringsfelt` + `OpensearchSortQueryBuilder`
+- [ ] Frontendmodell + mapper
+- [ ] Tester
+- [ ] Ny indeks i OpenSearch dersom settings er endret
