@@ -293,30 +293,6 @@ public class PostgresTable {
         public static final String RAD_OPPDATERT = "RAD_OPPDATERT";
     }
 
-    public static final class BRUKERTILTAK {
-        private BRUKERTILTAK() { /* no-op */ }
-
-        public static final String TABLE_NAME = "BRUKERTILTAK";
-        public static final String AKTIVITETID = "AKTIVITETID";
-        public static final String AKTOERID = "AKTOERID";
-        public static final String PERSONID = "PERSONID";
-        public static final String TILTAKSKODE = "TILTAKSKODE";
-        public static final String TILDATO = "TILDATO";
-        public static final String FRADATO = "FRADATO";
-    }
-
-    public static final class BRUKERTILTAK_V2 {
-        private BRUKERTILTAK_V2() { /* no-op */ }
-
-        public static final String TABLE_NAME = "BRUKERTILTAK_V2";
-        public static final String AKTIVITETID = "AKTIVITETID";
-        public static final String AKTOERID = "AKTOERID";
-        public static final String TILTAKSKODE = "TILTAKSKODE";
-        public static final String TILDATO = "TILDATO";
-        public static final String FRADATO = "FRADATO";
-        public static final String VERSION = "VERSION";
-    }
-
     public static final class TILTAKKODEVERK {
         private TILTAKKODEVERK() { /* no-op */ }
 
