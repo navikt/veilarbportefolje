@@ -18,6 +18,10 @@ import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent.Gruppe
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.dto.OppfolgingstilfelleDTO
+import no.nav.pto.veilarbportefolje.tiltakshendelse.TiltakshendelseRepository
+import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Avsender
+import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakstype
+import no.nav.pto.veilarbportefolje.tiltakshendelse.dto.input.KafkaTiltakshendelse
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import org.assertj.core.api.Assertions.assertThat
@@ -45,6 +49,7 @@ class PostgresOpensearchMapperV2Test(
     @param:Autowired val sykmeldtRepository: SykmeldtRepository,
     @param:Autowired val arbeidssoekerregisterRepository: ArbeidssoekerregisterRepository,
     @param:Autowired val cvRepositoryV2: CVRepositoryV2,
+    @param:Autowired val tiltakshendelseRepository: TiltakshendelseRepository,
 ) {
 
     @BeforeEach
@@ -56,6 +61,7 @@ class PostgresOpensearchMapperV2Test(
         jdbcTemplate.update("TRUNCATE TABLE ${BRUKER_REGISTRERT_CV.TABLE_NAME}")
         jdbcTemplate.update("TRUNCATE TABLE ${HENDELSE.TABLE_NAME}")
         jdbcTemplate.update("TRUNCATE TABLE ${ARBEIDSSOEKERREGISTER_DATA.TABLE_NAME}")
+        jdbcTemplate.update("TRUNCATE TABLE tiltakshendelse")
     }
 
     @Test
@@ -296,6 +302,40 @@ class PostgresOpensearchMapperV2Test(
 
         assertThat(brukere[0].cv_eksistere).isFalse()
         assertThat(brukere[1].cv_eksistere).isFalse()
+    }
+
+    @Test
+    fun `flettInnEldsteTiltakshendelse skal velge eldste tiltakshendelse på tvers av aktive og historiske fnr`() {
+        val fnr = randomFnr().get()
+        val historiskFnr = randomFnr().get()
+        val idPaHistoriskFnr = UUID.randomUUID()
+        lagreIdenter(fnr, historisk = listOf(historiskFnr))
+        lagreTiltakshendelse(idPaHistoriskFnr, historiskFnr, LocalDateTime.now().minusDays(1))
+        lagreTiltakshendelse(UUID.randomUUID(), fnr, LocalDateTime.now())
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.tiltakshendelse?.id()).isEqualTo(idPaHistoriskFnr)
+    }
+
+    @Test
+    fun `flettInnEldsteTiltakshendelse skal sette null når bruker ikke har tiltakshendelser`() {
+        val fnr = randomFnr().get()
+        lagreIdenter(fnr)
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.tiltakshendelse).isNull()
+    }
+
+    private fun lagreTiltakshendelse(id: UUID, fnr: String, opprettet: LocalDateTime) {
+        tiltakshendelseRepository.upsertTiltakshendelseOgSjekkOmDenErEldst(
+            KafkaTiltakshendelse(
+                id, true, opprettet, "tekst", "http.cat/200", Tiltakstype.ARBFORB, Fnr.of(fnr), Avsender.KOMET
+            )
+        )
     }
 
     private fun lagreSkjerming(

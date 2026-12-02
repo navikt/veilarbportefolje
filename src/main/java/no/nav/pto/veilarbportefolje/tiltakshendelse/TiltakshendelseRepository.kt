@@ -13,10 +13,13 @@ import java.util.*
 @Repository
 class TiltakshendelseRepository(private val db: JdbcTemplate) {
 
-    fun tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelseData: KafkaTiltakshendelse): Boolean {
-        verifiserTiltakshendelseTilhorerSammePerson(tiltakshendelseData.fnr, tiltakshendelseData.id)
+    fun tryLagreTiltakshendelseOgSjekkOmDenErEldst(
+        tiltakshendelseData: KafkaTiltakshendelse,
+        fnrIdenter: List<Fnr>
+    ): Boolean {
+        verifiserTiltakshendelseTilhorerSammePerson(fnrIdenter, tiltakshendelseData.id)
         upsertTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelseData)
-        return hentEldsteTiltakshendelse(tiltakshendelseData.fnr)?.id?.equals(tiltakshendelseData.id) ?: false
+        return hentEldsteTiltakshendelse(fnrIdenter)?.id == tiltakshendelseData.id
     }
 
     fun upsertTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelse: KafkaTiltakshendelse) {
@@ -65,12 +68,12 @@ class TiltakshendelseRepository(private val db: JdbcTemplate) {
         }
     }
 
-    fun slettTiltakshendelseOgHentEldste(tiltakshendelseId: UUID, fnr: Fnr): Tiltakshendelse? {
-        verifiserTiltakshendelseTilhorerSammePerson(fnr, tiltakshendelseId)
+    fun slettTiltakshendelseOgHentEldste(tiltakshendelseId: UUID, fnrIdenter: List<Fnr>): Tiltakshendelse? {
+        verifiserTiltakshendelseTilhorerSammePerson(fnrIdenter, tiltakshendelseId)
         val sql = "DELETE FROM tiltakshendelse WHERE id = ?"
         try {
             db.update(sql, tiltakshendelseId)
-            return hentEldsteTiltakshendelse(fnr)
+            return hentEldsteTiltakshendelse(fnrIdenter)
         } catch (e: KunneIkkeHenteEldsteTiltakhendelseException) {
             throw e
         } catch (e: Exception) {
@@ -93,19 +96,21 @@ class TiltakshendelseRepository(private val db: JdbcTemplate) {
     }
 
     /**
-     * "Eldste tiltakshendelse" er den hendelsen med eldst opprettet-dato,
+     * "Eldste tiltakshendelse" er den hendelsen med eldst opprettet-dato på tvers av alle fnr-identer for personen,
      * ikkje nødvendigvis den fyrste som vart lagra i databasen.
      * */
-    fun hentEldsteTiltakshendelse(fnr: Fnr): Tiltakshendelse? {
+    fun hentEldsteTiltakshendelse(fnrIdenter: List<Fnr>): Tiltakshendelse? {
+        if (fnrIdenter.isEmpty()) return null
+
         val sql = """
             SELECT id, fnr, opprettet, tekst, lenke, tiltakstype_kode, avsender, sist_endret
               FROM tiltakshendelse
-              WHERE fnr = ? 
+              WHERE fnr = ANY (?::varchar[])
             ORDER BY opprettet LIMIT 1
         """.trimIndent()
 
         return try {
-            db.queryForObject(sql, TiltakshendelseMapper::tiltakshendelseMapper, fnr.toString())
+            db.queryForObject(sql, TiltakshendelseMapper::tiltakshendelseMapper, fnrListParam(fnrIdenter))
         } catch (e: EmptyResultDataAccessException) {
             null
         } catch (e: Error) {
@@ -114,7 +119,21 @@ class TiltakshendelseRepository(private val db: JdbcTemplate) {
         }
     }
 
-    fun verifiserTiltakshendelseTilhorerSammePerson(fnrPaaNyTiltakshendelsemelding: Fnr, tiltakshendelseId: UUID) {
+    fun hentTiltakshendelserForIdenter(fnrs: List<String>): List<Tiltakshendelse> {
+        if (fnrs.isEmpty()) return emptyList()
+
+        return db.query(
+            """
+            SELECT id, fnr, opprettet, tekst, lenke, tiltakstype_kode, avsender, sist_endret
+              FROM tiltakshendelse
+              WHERE fnr = ANY (?::varchar[])
+            """.trimIndent(),
+            TiltakshendelseMapper::tiltakshendelseMapper,
+            fnrs.joinToString(",", "{", "}")
+        )
+    }
+
+    fun verifiserTiltakshendelseTilhorerSammePerson(fnrIdenterPaaNyTiltakshendelsemelding: List<Fnr>, tiltakshendelseId: UUID) {
         val lagretFnrPaTiltakshendelse: String? = try {
             val sql = "SELECT fnr FROM tiltakshendelse WHERE id = ?"
             db.queryForObject(sql, String::class.java, tiltakshendelseId)
@@ -122,11 +141,14 @@ class TiltakshendelseRepository(private val db: JdbcTemplate) {
             //finnes det ingen tiltakshendelse med id, så er alt ok
             return
         }
-        if (lagretFnrPaTiltakshendelse != fnrPaaNyTiltakshendelsemelding.toString()) {
-            secureLog.error("Tiltakshendelse med id $tiltakshendelseId tilhører ikke samme person som fnr $fnrPaaNyTiltakshendelsemelding")
+        if (fnrIdenterPaaNyTiltakshendelsemelding.none { it.get() == lagretFnrPaTiltakshendelse }) {
+            secureLog.error("Tiltakshendelse med id $tiltakshendelseId tilhører ikke samme person som fnr-identer $fnrIdenterPaaNyTiltakshendelsemelding")
             throw TiltakshendelseTilhorerIkkePersonException("Tiltakshendelse tilhører ikke samme person som allerede er lagret i database")
         }
     }
+
+    private fun fnrListParam(fnrIdenter: List<Fnr>): String =
+        fnrIdenter.joinToString(separator = ",", prefix = "{", postfix = "}") { it.get() }
 }
 
 class KunneIkkeHenteEldsteTiltakhendelseException(message: String) : RuntimeException(message)
