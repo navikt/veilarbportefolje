@@ -89,7 +89,7 @@ Beskriv valgene i beskrivelsen over servicen, og dokumenter hvordan dette domene
     - felter i `config/EnvironmentProperties.java`
     - `app.env.<navn>-url=${<NAVN>_URL}` og `app.env.<navn>-scope=${<NAVN>_SCOPE}` i `application.properties`
     - env-variabler og `accessPolicy.outbound.rules` i `.nais/application/application-config-{dev,prod}.yaml`
-4. Mock klienten som `@Bean` i `ApplicationConfigTest` (se [Tester](#7-tester)).
+4. Mock klienten som `@Bean` i `ApplicationConfigTest` (se [Tester](#6-tester)).
 5. Man kan lage en midlertidig dev-only controller for å teste rett mot endepunktet for å teste koblingen. Så kan man
    [generere token](https://azure-token-generator.intern.dev.nav.no/api/m2m?aud=dev-gcp:obo:veilarbportefolje) og kjøre
    kallet fra Intellij (scratch.http-fil).
@@ -134,7 +134,7 @@ Det finnes to skriveveier som **begge** må implementeres:
 - `postgres/PostgresOpensearchMapperV2.kt` for annet
 
 Disse henter data for alle brukere i bolken i ett oppslag, og velger riktig rad per bruker med
-`velgDataForPrioritertIdent` (se [seksjon 4](#4-håndtering-av-historiske-identer)). Her legges også til logikk på om
+`velgDataForPrioritertIdent` (se [seksjon 4](#4-håndtering-av-historiske-identer---fnr)). Her legges også til logikk på om
 dataene fortsatt er
 gjeldende (f.eks. at sluttdato ikke er passert) og på hva som skal skrives.
 
@@ -195,7 +195,8 @@ i [rot-README](../../../../../../../README.md#opensearch).
 
 ## 4. Håndtering av historiske identer - FNR
 
-NB! Vi har fortsatt ikke lagt til håndtering av historiske aktørider, men fnr skal nå være på plass for alle domener (per
+NB! Vi har fortsatt ikke lagt til håndtering av historiske aktørider, men fnr skal nå være på plass for alle domener (
+per
 2.12.2026)
 
 En person kan ha flere fnr/dnr (historiske identer). Alle identer ligger i `bruker_identer` og hentes via
@@ -207,10 +208,20 @@ transaksjoner.
     val alleFnrIdenterForBruker = pdlIdentRepository.hentFnrIdenterForBruker(personIdent).identer
 ```
 
+### Sjekk på oppfølging
+
+Data kan komme inn på en historisk ident, og oppfølgingsperioden kan være registrert på en annen id enn den i
+meldingen. Sjekk derfor oppfølging på alle identene til personen, med denne funksjonen:
+
+```kotlin
+val erUnderOppfolging = pdlIdentRepository.erBrukerUnderOppfolging(kafkaMelding.personId)
+```
+
 ### Lagring
 
 Når man henter/mottar data for en person, må man sjekke på evt rader på andre fnr før man lagrer. Evaluer om man skal
 slette rader på historisk ident før man lagrer/upserter ny data (ved fnr som primary key).
+Eksempel:
 
 ```kotlin
 fun upsertSykmeldtperiodeForAktivIdentForBruker(personIdent: String, periode: OppfolgingstilfelleDTO) {
@@ -224,29 +235,55 @@ fun upsertSykmeldtperiodeForAktivIdentForBruker(personIdent: String, periode: Op
 
 ### Sletting
 
-Slett for alle identer, så gamle rader også blir tatt med.
-
-### Lesing ved indeksering
-
-Ved ineksering starter man med aktiv aktørId. Hent så alle fnr (om domenet er lagret på fnr) og hent data for alle
-identer for en bruker.
-
-Bruk hjelpefunksjonene i `postgres/PostgresIdentPrioritering.kt`:
+Slett for alle identer, så gamle rader også blir tatt med. Bruk `= ANY (?::varchar[])` med identene som
+postgres-array. Eksempelvis:
 
 ```kotlin
-val fnrIdenterPerBruker = hentFnrIdenterPerBruker(pdlIdentRepository, brukere)
-val dataPerIdent = repository.hent...(alleIdenter(fnrIdenterPerBruker))
+// Service
+fun slettArbeidssoekerregisterDataVedAvsluttOppfolging(aktorId: AktorId) {
+    val alleFnrForPerson = pdlIdentRepository.hentFnrIdenterForBruker(aktorId.get()).identer.map { Fnr.of(it) }
+    arbeidssoekerregisterRepository.slettArbeidssoekerregisterData(alleFnrForPerson)
+}
 
-brukere.forEach { bruker ->
-    val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
-    val aktuell = velgDataForPrioritertIdent("<datatype>", bruker.fnr, identer, dataPerIdent, Entity::radSistEndret)
-    ...
+// Repository
+fun slettArbeidssoekerregisterData(fnrs: List<Fnr>): Int {
+    if (fnrs.isEmpty()) return 0
+    val sql =
+        "DELETE FROM ${ARBEIDSSOEKERREGISTER_DATA.TABLE_NAME} WHERE ${ARBEIDSSOEKERREGISTER_DATA.IDENTITETSNUMMER} = ANY (?::varchar[])"
+    return db.update(sql, fnrs.joinToString(",", "{", "}") { it.get() })
 }
 ```
 
-`velgDataForPrioritertIdent` velger data på aktiv ident først, ellers raden med nyeste `radSistEndret`, og logger en
-advarsel dersom det finnes data på flere identer. Så i hovedsak prioriteres data på aktiv ident om det finnes flere, men
-det er avhengig av domenet (tiltakshendelse tar alltid den eldste på tvers av identer).
+### Lesing ved indeksering
+
+Ved indeksering starter man med aktiv aktørId. Hent så alle fnr (om domenet er lagret på fnr) og hent data for alle
+identer for en bruker.
+
+Bruk hjelpefunksjonene i `postgres/PostgresIdentPrioritering.kt` (eksempel fra
+`PostgresOpensearchMapperV2.flettInnArbeidssoekerregisteret`):
+
+```kotlin
+val fnrs = alleIdenter(fnrIdenterPerBruker).map { Fnr.of(it) }
+val dataPerIdent = dataRepository.hentData(fnrs)
+    .mapNotNull { data -> data.dataEntity?.let { data.identitetsnummer to it } }
+    .toMap()
+
+brukere.forEach { bruker ->
+    val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
+    val prioritertDataForBruker = velgDataForPrioritertIdent(
+        "arbeidssøkerregisteret",
+        bruker.fnr,
+        identer,
+        periodePerIdent,
+        { it.periodeStartTidspunkt.toLocalDateTime() }
+    )
+    bruker.datatype = dataEntity?.toDataForOpensearch()
+}
+```
+
+`velgDataForPrioritertIdent` velger data på aktiv ident først, ellers raden med nyeste tidspunkt (siste parameter), og
+logger en advarsel dersom det finnes data på flere identer. Så i hovedsak prioriteres data på aktiv ident om det finnes
+flere, men det er avhengig av domenet (tiltakshendelse tar alltid den eldste på tvers av identer).
 
 ### OpenSearch
 
@@ -280,19 +317,51 @@ Her får vi lande litt hvordan vi ønsker å gjøre det framover.
 
 ## Sjekkliste
 
-- [ ] Beskrivelse over servicen: domene, data inn/ut, sletting og annet nyttig
-- [ ] Bevisste valg for innhenting og sletting (oppfølgingssjekk, oppfølging start/slutt, eller produsenten styrer)
-- [ ] Klient + `ClientConfig` + `EnvironmentProperties` + `application.properties` + nais-config
-- [ ] Kafka-topic/consumer eller cron-jobb
-- [ ] Sjekk av oppfølging og oppfølgingsperiode
-- [ ] Hooks i `OppfolgingStartetService`, `OppfolgingAvsluttetService` og batchjobb i `AdminController`
-- [ ] Flyway-migrasjon + `PostgresTable` + repository + entitet med `radSistEndret`
-- [ ] Lagring og sletting på alle identer
-- [ ] Felt/klasse i `PortefoljebrukerOpensearchModell` + `DatafeltKeys` + `opensearch_settings.json`
-- [ ] `flettInn<X>` med `velgDataForPrioritertIdent`
-- [ ] `oppdater<X>`/`slett<X>` i `OpensearchIndexerPaDatafelt`
-- [ ] Filterenum + `Filtervalg` + `AktiveFiltervalg` + `OpensearchFilterQueryBuilder` (+ `ingenYtelser`)
+**Service**
+
+- [ ] Beskrivelse over servicen: domene, data inn/ut, når data slettes og annet nyttig
+
+**1. Data**
+
+- [ ] Valgt variant (kun Kafka, kun API, Kafka som trigger + API, Kafka med data + API)
+- [ ] Tatt stilling til oppfølgingssjekk før lagring
+- [ ] API: klient med config 
+- [ ] API uten Kafka: cron-jobb med leader election og feilhåndtering
+- [ ] Kafka: eierskap/tilgang i `.nais/kafka`, topic i `KafkaConfigCommon.Topic`, `TopicConfig` og consumer-service
+- [ ] Koblinger i `OppfolgingStartetService`, `OppfolgingAvsluttetService` og ev. batchjobb i `AdminController`
+
+**2. Databasestruktur**
+
+- [ ] Flyway-migrasjon med `rad_sist_endret`, `rad_opprettet`, `not null` der det er mulig (og Kafka-metadata for rene
+  Kafka-domener)
+- [ ] Konstanter i `PostgresTable` + repository + entitet
+
+**3. OpenSearch**
+
+- [ ] Felt (eller egen nullable klasse for nøstede objekter) i `PortefoljebrukerOpensearchModell`
+- [ ] Nøkler i `DatafeltKeys` basert på property-navn
+- [ ] Mapping i `opensearch_settings.json` for felt som filtreres eller sorteres på
+- [ ] `flettInn<X>` i `PostgresYtelserMapper` eller `PostgresOpensearchMapperV2`
+- [ ] `oppdater<X>`/`slett<X>` i `OpensearchIndexerPaDatafelt`, med samme logikk som ved full indeksering
+- [ ] Filterenum + `Filtervalg` (`har<X>Filter`, `harAktiveFilter`) + `AktiveFiltervalg` +
+  `OpensearchFilterQueryBuilder`
 - [ ] Ev. `Sorteringsfelt` + `OpensearchSortQueryBuilder`
-- [ ] Frontendmodell + mapper
-- [ ] Tester
-- [ ] Ny indeks i OpenSearch dersom settings er endret
+- [ ] Ny indeks med nytt alias dersom `opensearch_settings.json` er endret
+
+**4. Historiske identer**
+
+- [ ] Sjekk på om bruker er under oppfølging på alle identer for personen
+- [ ] Lagring: sjekk/slett data på andre fnr før upsert, og sammenlign mot data på alle identer
+- [ ] Sletting på alle identer med `= ANY (?::varchar[])`
+- [ ] Lesing ved indeksering med `hentFnrIdenterPerBruker`, `alleIdenter` og `velgDataForPrioritertIdent`
+
+**5. Frontendmodell**
+
+- [ ] Dataklasse i `domene/frontendmodell/` tilpasset visning
+- [ ] Felt i `PortefoljebrukerFrontendModell` + `map<X>` i mapperen
+- [ ] Sensitive data fjernet i `fjernKonfidensiellInfo`
+- [ ] Frontend oppdatert
+
+**6. Tester**
+
+- [ ] Tester for service, repository og OpenSearch-filter
