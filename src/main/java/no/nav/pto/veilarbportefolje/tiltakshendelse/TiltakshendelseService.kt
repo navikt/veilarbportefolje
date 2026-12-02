@@ -1,51 +1,54 @@
-package no.nav.pto.veilarbportefolje.tiltakshendelse;
+package no.nav.pto.veilarbportefolje.tiltakshendelse
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import no.nav.common.types.identer.AktorId;
-import no.nav.pto.veilarbportefolje.kafka.KafkaCommonNonKeyedConsumerService;
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexerPaDatafelt;
-import no.nav.pto.veilarbportefolje.service.BrukerServiceV2;
-import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakshendelse;
-import no.nav.pto.veilarbportefolje.tiltakshendelse.dto.input.KafkaTiltakshendelse;
-import org.springframework.stereotype.Service;
+import no.nav.common.types.identer.AktorId
+import no.nav.common.types.identer.Fnr
+import no.nav.pto.veilarbportefolje.kafka.KafkaCommonNonKeyedConsumerService
+import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexerPaDatafelt
+import no.nav.pto.veilarbportefolje.service.BrukerServiceV2
+import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakshendelse
+import no.nav.pto.veilarbportefolje.tiltakshendelse.dto.input.KafkaTiltakshendelse
+import org.springframework.stereotype.Service
+import java.util.UUID
 
-@Slf4j
 @Service
-@RequiredArgsConstructor
-public class TiltakshendelseService extends KafkaCommonNonKeyedConsumerService<KafkaTiltakshendelse> {
-    private final TiltakshendelseRepository repository;
-    private final BrukerServiceV2 brukerServiceV2;
-    private final OpensearchIndexerPaDatafelt opensearchIndexerPaDatafelt;
+class TiltakshendelseService(
+    private val repository: TiltakshendelseRepository,
+    private val brukerServiceV2: BrukerServiceV2,
+    private val opensearchIndexerPaDatafelt: OpensearchIndexerPaDatafelt
+) : KafkaCommonNonKeyedConsumerService<KafkaTiltakshendelse>() {
 
-    @Override
-    protected void behandleKafkaMeldingLogikk(KafkaTiltakshendelse tiltakshendelseData) {
+    public override fun behandleKafkaMeldingLogikk(tiltakshendelseData: KafkaTiltakshendelse) {
+        val id: UUID = requireNotNull(tiltakshendelseData.id()) { "Tiltakshendelse mangler id" }
+        val fnr: Fnr = requireNotNull(tiltakshendelseData.fnr()) { "Tiltakshendelse med id $id mangler fnr" }
 
-        AktorId aktorId = brukerServiceV2.hentAktorId(tiltakshendelseData.fnr())
-                .orElseThrow(() -> new RuntimeException("Kunne ikke hente aktørid for fnr"));
+        val aktorId: AktorId = brukerServiceV2.hentAktorId(fnr).orElse(null)
+            ?: throw RuntimeException("Kunne ikke hente aktørid for fnr")
 
-        if (Boolean.TRUE.equals(tiltakshendelseData.aktiv())) {
-            behandleAktivHendelse(tiltakshendelseData, aktorId);
+        if (tiltakshendelseData.aktiv() == true) {
+            behandleAktivHendelse(tiltakshendelseData, aktorId)
         } else {
-            behandleInktivHendelse(tiltakshendelseData, aktorId);
+            behandleInaktivHendelse(id, fnr, aktorId)
         }
     }
 
-    private void behandleAktivHendelse(KafkaTiltakshendelse tiltakshendelseData, AktorId aktorId) {
-        boolean erEldsteTiltakshendelse = repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelseData);
+    private fun behandleAktivHendelse(tiltakshendelseData: KafkaTiltakshendelse, aktorId: AktorId) {
+        val erEldsteTiltakshendelse = repository.tryLagreTiltakshendelseOgSjekkOmDenErEldst(tiltakshendelseData)
 
         if (erEldsteTiltakshendelse) {
-            opensearchIndexerPaDatafelt.updateTiltakshendelse(aktorId, KafkaTiltakshendelse.mapTilTiltakshendelse(tiltakshendelseData));
+            opensearchIndexerPaDatafelt.updateTiltakshendelse(
+                aktorId,
+                KafkaTiltakshendelse.mapTilTiltakshendelse(tiltakshendelseData)
+            )
         }
     }
 
-    private void behandleInktivHendelse(KafkaTiltakshendelse tiltakshendelseData, AktorId aktorId) {
-        Tiltakshendelse eldsteTiltakshendelse = repository.slettTiltakshendelseOgHentEldste(tiltakshendelseData.id(), tiltakshendelseData.fnr());
+    private fun behandleInaktivHendelse(id: UUID, fnr: Fnr, aktorId: AktorId) {
+        val eldsteTiltakshendelse: Tiltakshendelse? = repository.slettTiltakshendelseOgHentEldste(id, fnr)
 
         if (eldsteTiltakshendelse != null) {
-            opensearchIndexerPaDatafelt.updateTiltakshendelse(aktorId, eldsteTiltakshendelse);
+            opensearchIndexerPaDatafelt.updateTiltakshendelse(aktorId, eldsteTiltakshendelse)
         } else {
-            opensearchIndexerPaDatafelt.slettTiltakshendelse(aktorId);
+            opensearchIndexerPaDatafelt.slettTiltakshendelse(aktorId)
         }
     }
 }
