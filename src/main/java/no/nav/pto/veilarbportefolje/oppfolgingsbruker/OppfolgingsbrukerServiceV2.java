@@ -101,7 +101,8 @@ public class OppfolgingsbrukerServiceV2 extends KafkaCommonNonKeyedConsumerServi
                 oppfolgingsbrukerDTO.get().getSistEndretDato()
         );
 
-        oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(oppfolgingsbrukerEntity, navKontor, aktorId, hentAlleFnrIdenterForBruker(fnr));
+        Fnr fnrFraApi = oppfolgingsbrukerEntity.fodselsnr() != null ? Fnr.of(oppfolgingsbrukerEntity.fodselsnr()) : null;
+        oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(oppfolgingsbrukerEntity, navKontor, aktorId, hentAlleFnrIdenterForBruker(fnrFraApi));
         secureLog.info("Oppfolgingsbruker hentet og lagret for aktorId: {} / fnr: {}.", aktorId, fnr);
     }
 
@@ -132,6 +133,9 @@ public class OppfolgingsbrukerServiceV2 extends KafkaCommonNonKeyedConsumerServi
     }
 
     private List<Fnr> hentAlleFnrIdenterForBruker(Fnr fnr) {
+        if (fnr == null) {
+            return List.of();
+        }
         Set<String> identer = new LinkedHashSet<>(pdlIdentRepository.hentFnrIdenterForBruker(fnr.get()).identer());
         identer.add(fnr.get());
         return identer.stream().map(Fnr::of).toList();
