@@ -6,6 +6,7 @@ import no.nav.common.client.aktoroppslag.CachedAktorOppslagClient;
 import no.nav.common.client.aktoroppslag.PdlAktorOppslagClient;
 import no.nav.common.client.pdl.PdlClient;
 import no.nav.common.client.pdl.PdlClientImpl;
+import no.nav.common.rest.client.LogRequestInterceptor;
 import no.nav.common.rest.client.RestClient;
 import no.nav.common.token_client.client.AzureAdMachineToMachineTokenClient;
 import no.nav.pto.veilarbportefolje.aap.AapClient;
@@ -26,6 +27,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.net.http.HttpClient;
+import java.util.Map;
 import java.util.function.Supplier;
 
 @Configuration
@@ -179,7 +181,9 @@ public class ClientConfig {
         return new ArbeidssoekerregisterClient(
                 environmentProperties.getOppslagArbeidssoekerregisteretUrl(),
                 tokenSupplier,
-                RestClient.baseClient(),
+                RestClient.baseClientBuilder(new LogRequestInterceptor(
+                        Map.of(404, LogRequestInterceptor.LogLevel.INFO)))
+                        .build(),
                 APPLICATION_NAME
         );
     }
