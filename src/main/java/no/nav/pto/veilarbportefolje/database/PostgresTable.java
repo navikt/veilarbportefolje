@@ -90,10 +90,10 @@ public class PostgresTable {
         public static final String OPPFOLGINGSPERIODE_ID = "OPPFOLGINGSPERIODE_ID";
     }
 
-    public static final class KAFKA_OPPFOLGINGSPERIODE_MELDING {
-        private KAFKA_OPPFOLGINGSPERIODE_MELDING() { /* no-op */ }
+    public static final class SISTE_OPPFOLGINGSPERIODE_MELDING {
+        private SISTE_OPPFOLGINGSPERIODE_MELDING() { /* no-op */ }
 
-        public static final String TABLE_NAME = "KAFKA_OPPFOLGINGSPERIODE_MELDING";
+        public static final String TABLE_NAME = "SISTE_OPPFOLGINGSPERIODE_MELDING";
 
         public static final String AKTOR_ID = "AKTOR_ID";
         public static final String IDENT = "IDENT";

@@ -5,7 +5,7 @@ import lombok.SneakyThrows
 import lombok.extern.slf4j.Slf4j
 import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.Fnr
-import no.nav.pto.veilarbportefolje.database.PostgresTable.KAFKA_OPPFOLGINGSPERIODE_MELDING.*
+import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGINGSPERIODE_MELDING.*
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
 import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsKontorEndretDTO
 import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsperiodeDTO

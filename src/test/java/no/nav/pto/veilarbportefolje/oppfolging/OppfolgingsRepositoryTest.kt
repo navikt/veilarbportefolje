@@ -2,7 +2,7 @@ package no.nav.pto.veilarbportefolje.oppfolging
 
 import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest
-import no.nav.pto.veilarbportefolje.database.PostgresTable.KAFKA_OPPFOLGINGSPERIODE_MELDING
+import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGINGSPERIODE_MELDING
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
 import no.nav.pto.veilarbportefolje.oppfolging.dto.AvsluttetOppfolgingsperiodeDTO
 import no.nav.pto.veilarbportefolje.oppfolging.dto.KontorDto
@@ -26,7 +26,7 @@ class OppfolgingsRepositoryTest(
 ) {
     @BeforeEach
     fun reset() {
-        jdbcTemplate.update("TRUNCATE TABLE ${KAFKA_OPPFOLGINGSPERIODE_MELDING.TABLE_NAME}")
+        jdbcTemplate.update("TRUNCATE TABLE ${SISTE_OPPFOLGINGSPERIODE_MELDING.TABLE_NAME}")
     }
 
     @Test
