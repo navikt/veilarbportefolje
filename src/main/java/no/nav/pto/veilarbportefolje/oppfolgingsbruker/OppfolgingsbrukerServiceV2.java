@@ -27,7 +27,7 @@ import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
 /**
  * Håndterer oppfølgingsbrukerdata fra Arena i tabellen OPPFOLGINGSBRUKER_ARENA_V2.
  * <p>
- * Data kommer inn fra Kafka-topic aapen-fo-endringPaaOppfoelgingsBruker-v2 (kun for brukere under oppfølging),
+ * Data kommer inn fra Kafka-topic pto.endring-paa-oppfolgingsbruker-v2 (kun for brukere under oppfølging),
  * og hentes fra veilarbarena ved start av oppfølging. Data brukes ut i opensearch-indeksering via
  * PostgresOpensearchMapperV2 (kvalifiseringsgruppekode og aapordinerutlopsdato for BATT),
  * møteplan og filtervalg for bosted og personopprinnelse per enhet (nav_kontor).
@@ -75,7 +75,7 @@ public class OppfolgingsbrukerServiceV2 extends KafkaCommonNonKeyedConsumerServi
 
         brukerServiceV2.hentAktorId(Fnr.of(fodselsnummer))
                 .ifPresent(id -> {
-                    secureLog.info("Fikk endring pa oppfolgingsbruker (V2): {}, topic: aapen-fo-endringPaaOppfoelgingsBruker-v2", id);
+                    secureLog.info("Fikk endring pa oppfolgingsbruker (V2): {}, topic: pto.endring-paa-oppfolgingsbruker-v2", id);
                     opensearchIndexer.indekser(id);
                 });
     }

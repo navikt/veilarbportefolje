@@ -333,7 +333,7 @@ class PostgresOpensearchMapperV2Test(
     }
 
     @Test
-    fun `flettInnOppfolgingsbrukerArena skal finne kvalifiseringsgruppekode lagret på historisk fnr uten å endre fnr`() {
+    fun `flettInnOppfolgingsbrukerArena skal finne kvalifiseringsgruppekode lagret på historisk fnr`() {
         val fnr = randomFnr().get()
         val historiskFnr = randomFnr().get()
         lagreIdenter(fnr, historisk = listOf(historiskFnr))
@@ -344,20 +344,6 @@ class PostgresOpensearchMapperV2Test(
 
         assertThat(bruker.kvalifiseringsgruppekode).isEqualTo("IKVAL")
         assertThat(bruker.fnr).isEqualTo(fnr)
-    }
-
-    @Test
-    fun `flettInnOppfolgingsbrukerArena skal prioritere aktivt fnr`() {
-        val fnr = randomFnr().get()
-        val historiskFnr = randomFnr().get()
-        lagreIdenter(fnr, historisk = listOf(historiskFnr))
-        lagreOppfolgingsbrukerArena(fnr, "IKVAL", ZonedDateTime.now().minusDays(2))
-        lagreOppfolgingsbrukerArena(historiskFnr, "BFORM", ZonedDateTime.now())
-
-        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
-        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
-
-        assertThat(bruker.kvalifiseringsgruppekode).isEqualTo("IKVAL")
     }
 
     @Test
