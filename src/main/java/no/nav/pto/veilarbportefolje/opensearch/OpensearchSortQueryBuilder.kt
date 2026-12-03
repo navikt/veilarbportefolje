@@ -93,6 +93,9 @@ import java.util.stream.Collectors
 class OpensearchSortQueryBuilder {
     companion object {
         private val log: Logger = LoggerFactory.getLogger(OpensearchSortQueryBuilder::class.java)
+
+        // 3017-10-07T00:00:00Z + 1 i millis, brukes for å sortere brukere uten dato bakerst
+        private const val DATO_LANGT_FREM_I_TID = 33064243200001.0
     }
 
     fun byggVeilederPaaEnhetScript(veilederePaaEnhet: List<String?>): String {
@@ -243,7 +246,11 @@ class OpensearchSortQueryBuilder {
             }
 
             Sorteringsfelt.ENSLIGE_FORSORGERE_UTLOP_YTELSE -> {
-                sorterEnsligeForsorgereUtlopsDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(
+                    searchSourceBuilder, sorteringsrekkefolgeOpenSearch,
+                    "$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_UTLOPSDATO",
+                    0.0
+                )
                 searchSourceBuilder
             }
 
@@ -258,7 +265,11 @@ class OpensearchSortQueryBuilder {
             }
 
             Sorteringsfelt.ENSLIGE_FORSORGERE_OM_BARNET -> {
-                sorterEnsligeForsorgereOmBarnet(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(
+                    searchSourceBuilder, sorteringsrekkefolgeOpenSearch,
+                    "$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_YNGSTE_BARNS_FØDSELSDATO",
+                    0.0
+                )
                 searchSourceBuilder
             }
 
@@ -281,7 +292,7 @@ class OpensearchSortQueryBuilder {
             }
 
             Sorteringsfelt.HUSKELAPP_FRIST -> {
-                sorterHuskelappFrist(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDatoMedTommeSist(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, "$HUSKELAPP.$HUSKELAPP_FRIST")
                 searchSourceBuilder
             }
 
@@ -296,7 +307,7 @@ class OpensearchSortQueryBuilder {
             }
 
             Sorteringsfelt.HUSKELAPP_SIST_ENDRET -> {
-                sorterHuskelappSistEndret(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, "$HUSKELAPP.$HUSKELAPP_ENDRET_DATO")
                 searchSourceBuilder
             }
 
@@ -317,43 +328,45 @@ class OpensearchSortQueryBuilder {
 
             Sorteringsfelt.FILTERHENDELSE_DATO -> {
                 if (filtervalg.ferdigfilterListe.contains(Brukerstatus.UTGATTE_VARSEL)) {
-                    sorterUtgattVarselHendelseDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                    sorterPaHendelse(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, Kategori.UTGATT_VARSEL, HENDELSER_DATO)
                 } else if (filtervalg.ferdigfilterListe.contains(Brukerstatus.UDELT_SAMTALEREFERAT)) {
-                    sorterUdeltSamtalereferatHendelseDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                    sorterPaHendelse(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, Kategori.UDELT_SAMTALEREFERAT, HENDELSER_DATO)
                 } else if (filtervalg.ferdigfilterListe.contains(Brukerstatus.KANDIDAT_FOR_UTMELDING)) {
-                    sorterKandidatForUtmeldingHendelseDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                    sorterPaHendelse(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, Kategori.KANDIDAT_FOR_UTMELDING, HENDELSER_DATO)
                 } else if (filtervalg.ferdigfilterListe.contains(Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV)) {
-                    sorterCvKanDelesStillingFraNavHendelseDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                    sorterPaHendelse(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, Kategori.SAMTYKKE_TIL_CVDELING, HENDELSER_DATO)
                 }
                 searchSourceBuilder
             }
 
             Sorteringsfelt.FILTERHENDELSE_DATO_FRIST -> {
                 if (filtervalg.ferdigfilterListe.contains(Brukerstatus.KANDIDAT_FOR_UTMELDING)) {
-                    sorterKandidatForUtmeldingHendelseDatoFrist(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                    sorterPaHendelse(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, Kategori.KANDIDAT_FOR_UTMELDING, HENDELSER_DATO_FRIST)
                 } else if (filtervalg.ferdigfilterListe.contains(Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV)) {
-                    sorterCvKanDelesStillingFraNavHendelseDatoFrist(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                    sorterPaHendelse(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, Kategori.SAMTYKKE_TIL_CVDELING, HENDELSER_DATO_FRIST)
                 }
                 searchSourceBuilder
             }
 
             Sorteringsfelt.FILTERHENDELSE_BESKRIVELSE_ENUM -> {
                 if (filtervalg.ferdigfilterListe.contains(Brukerstatus.KANDIDAT_FOR_UTMELDING)) {
-                    sorterKandidatForUtmeldingHendelseBeskrivelseEnum(
+                    sorterPaHendelse(
                         searchSourceBuilder,
-                        sorteringsrekkefolgeOpenSearch
+                        sorteringsrekkefolgeOpenSearch,
+                        Kategori.KANDIDAT_FOR_UTMELDING,
+                        HENDELSER_BESKRIVELSE_ENUM
                     )
                 }
                 searchSourceBuilder
             }
 
             Sorteringsfelt.AAP_KELVIN_TOM_VEDTAKSDATO -> {
-                sorterAapKelvinTomVedtaksdato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, AAP_KELVIN_TOM_VEDTAKSDATO)
                 searchSourceBuilder
             }
 
             Sorteringsfelt.AAP_KELVIN_MAKSDATO -> {
-                sorterAapKelvinMaksdato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, AAP_KELVIN_MAKSDATO)
                 searchSourceBuilder
             }
 
@@ -363,17 +376,17 @@ class OpensearchSortQueryBuilder {
             }
 
             Sorteringsfelt.UNGDOMSPROGRAM_STARTDATO -> {
-                sorterUngdomsprogramStartdato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, "$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_FRA_OG_MED")
                 searchSourceBuilder
             }
 
             Sorteringsfelt.UNGDOMSPROGRAM_SLUTTDATO -> {
-                sorterUngdomsprogramSluttdato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, "$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_TIL_OG_MED")
                 searchSourceBuilder
             }
 
             Sorteringsfelt.UNGDSOMPROGRAM_MAKSDATO -> {
-                sorterUngdomsprogramMaksdato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, "$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_MAKSDATO")
                 searchSourceBuilder
             }
 
@@ -386,7 +399,7 @@ class OpensearchSortQueryBuilder {
             }
 
             Sorteringsfelt.UFORETRYGD_VIRKNINGSDATO -> {
-                sorterUforetrygdVirkningsdato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, "$UFORETRYGD.$UFORETRYGD_VIRKNINGSDATO")
                 searchSourceBuilder
             }
 
@@ -396,12 +409,12 @@ class OpensearchSortQueryBuilder {
             }
 
             Sorteringsfelt.SYKMELDT_STARTDATO -> {
-                sorterSykmeldtStartdato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, "$SYKMELDT.$SYKMELDT_STARTDATO")
                 searchSourceBuilder
             }
 
             Sorteringsfelt.SYKMELDT_SLUTTDATO -> {
-                sorterSykmeldtSluttdato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, "$SYKMELDT.$SYKMELDT_SLUTTDATO")
                 searchSourceBuilder
             }
 
@@ -429,12 +442,12 @@ class OpensearchSortQueryBuilder {
             }
 
             Sorteringsfelt.TILDELT_TIDSPUNKT -> {
-                sorterTildeltTidspunkt(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, TILDELT_TIDSPUNKT)
                 searchSourceBuilder
             }
 
             Sorteringsfelt.TILTAKSPENGER_VEDTAKSDATO_TOM -> {
-                sorterTiltakspengerVedtaksdatoTom(searchSourceBuilder, sorteringsrekkefolgeOpenSearch)
+                sorterPaDato(searchSourceBuilder, sorteringsrekkefolgeOpenSearch, TILTAKSPENGER_VEDTAKSDATO_TOM)
                 searchSourceBuilder
             }
 
@@ -483,7 +496,7 @@ class OpensearchSortQueryBuilder {
         if (filtrertPaTiltakshendelse) {
             sorterTiltakshendelseOpprettetDato(searchSourceBuilder, SortOrder.ASC)
         } else if (filtrertPaUtgatteVarsel) {
-            sorterUtgattVarselHendelseDato(searchSourceBuilder, SortOrder.ASC)
+            sorterPaHendelse(searchSourceBuilder, SortOrder.ASC, Kategori.UTGATT_VARSEL, HENDELSER_DATO)
         } else if (filtrertPaEtGjeldendeVedtak14aFilter) {
             sorterGjeldendeVedtak14aVedtaksdato(searchSourceBuilder, SortOrder.ASC)
         } else {
@@ -518,37 +531,6 @@ class OpensearchSortQueryBuilder {
 
     fun sorterTiltakshendelseOpprettetDato(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
         searchSourceBuilder.sort("$TILTAKSHENDELSE.$TILTAKSHENDELSE_OPPRETTET", order)
-    }
-
-    fun sorterUtgattVarselHendelseDato(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
-        searchSourceBuilder.sort("$HENDELSER.${Kategori.UTGATT_VARSEL.name}.$HENDELSER_DATO", order)
-    }
-
-    fun sorterUdeltSamtalereferatHendelseDato(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
-        searchSourceBuilder.sort("$HENDELSER.${Kategori.UDELT_SAMTALEREFERAT.name}.$HENDELSER_DATO", order)
-    }
-
-    fun sorterKandidatForUtmeldingHendelseDato(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
-        searchSourceBuilder.sort("$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}.$HENDELSER_DATO", order)
-    }
-
-    fun sorterCvKanDelesStillingFraNavHendelseDato(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
-        searchSourceBuilder.sort("$HENDELSER.${Kategori.SAMTYKKE_TIL_CVDELING.name}.$HENDELSER_DATO", order)
-    }
-
-    fun sorterCvKanDelesStillingFraNavHendelseDatoFrist(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
-        searchSourceBuilder.sort("$HENDELSER.${Kategori.SAMTYKKE_TIL_CVDELING.name}.$HENDELSER_DATO_FRIST", order)
-    }
-
-    fun sorterKandidatForUtmeldingHendelseDatoFrist(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
-        searchSourceBuilder.sort("$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}.$HENDELSER_DATO_FRIST", order)
-    }
-
-    fun sorterKandidatForUtmeldingHendelseBeskrivelseEnum(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
-        searchSourceBuilder.sort(
-            "$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}.${HENDELSER_BESKRIVELSE_ENUM}",
-            order
-        )
     }
 
     fun sorterGjeldendeVedtak14aVedtaksdato(searchSourceBuilder: SearchSourceBuilder, order: SortOrder?) {
@@ -657,49 +639,6 @@ class OpensearchSortQueryBuilder {
         return builder
     }
 
-    private fun sorterHuskelappFrist(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = if (order === SortOrder.ASC) {
-            """
-                            if (doc.containsKey('$HUSKELAPP.$HUSKELAPP_FRIST') && !doc['$HUSKELAPP.$HUSKELAPP_FRIST'].empty) {
-                                return doc['$HUSKELAPP.$HUSKELAPP_FRIST'].value.toInstant().toEpochMilli();
-                            } else {
-                                return 33064243200001.0;
-                            }
-                            
-                            """.trimIndent()
-        } else {
-            """
-                            if (doc.containsKey('$HUSKELAPP.$HUSKELAPP_FRIST') && !doc['$HUSKELAPP.$HUSKELAPP_FRIST'].empty) {
-                                return doc['$HUSKELAPP.$HUSKELAPP_FRIST'].value.toInstant().toEpochMilli();
-                            } else {
-                                return 0.0;
-                            }
-                            
-                            """.trimIndent()
-        }
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterHuskelappSistEndret(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$HUSKELAPP.$HUSKELAPP_ENDRET_DATO') && !doc['$HUSKELAPP.$HUSKELAPP_ENDRET_DATO'].empty) {
-                        return doc['$HUSKELAPP.$HUSKELAPP_ENDRET_DATO'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
 
     private fun sorterHuskelappEksistere(builder: SearchSourceBuilder, order: SortOrder) {
         val expresion = """
@@ -718,54 +657,6 @@ class OpensearchSortQueryBuilder {
                 
                 """.trimIndent()
         val script = Script(expresion)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterAapKelvinTomVedtaksdato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$AAP_KELVIN_TOM_VEDTAKSDATO') && !doc['$AAP_KELVIN_TOM_VEDTAKSDATO'].empty) {
-                        return doc['$AAP_KELVIN_TOM_VEDTAKSDATO'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterAapKelvinMaksdato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$AAP_KELVIN_MAKSDATO') && !doc['$AAP_KELVIN_MAKSDATO'].empty) {
-                        return doc['$AAP_KELVIN_MAKSDATO'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterTiltakspengerVedtaksdatoTom(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$TILTAKSPENGER_VEDTAKSDATO_TOM') && !doc['$TILTAKSPENGER_VEDTAKSDATO_TOM'].empty) {
-                        return doc['$TILTAKSPENGER_VEDTAKSDATO_TOM'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
         val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
         scriptBuilder.order(order)
         builder.sort(scriptBuilder)
@@ -799,167 +690,6 @@ class OpensearchSortQueryBuilder {
         }
 
         val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterUngdomsprogramStartdato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_FRA_OG_MED') && !doc['$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_FRA_OG_MED'].empty) {
-                        return doc['$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_FRA_OG_MED'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterUngdomsprogramMaksdato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_MAKSDATO') && !doc['$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_MAKSDATO'].empty) {
-                        return doc['$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_MAKSDATO'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterUngdomsprogramSluttdato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_TIL_OG_MED') && !doc['$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_TIL_OG_MED'].empty) {
-                        return doc['$UNGDOMSPROGRAM.$UNGDOMSPROGRAM_TIL_OG_MED'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterUforetrygdVirkningsdato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$UFORETRYGD.$UFORETRYGD_VIRKNINGSDATO') && !doc['$UFORETRYGD.$UFORETRYGD_VIRKNINGSDATO'].empty) {
-                        return doc['$UFORETRYGD.$UFORETRYGD_VIRKNINGSDATO'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterSykmeldtStartdato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$SYKMELDT.$SYKMELDT_STARTDATO') && !doc['$SYKMELDT.$SYKMELDT_STARTDATO'].empty) {
-                        return doc['$SYKMELDT.$SYKMELDT_STARTDATO'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterSykmeldtSluttdato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$SYKMELDT.$SYKMELDT_SLUTTDATO') && !doc['$SYKMELDT.$SYKMELDT_SLUTTDATO'].empty) {
-                        return doc['$SYKMELDT.$SYKMELDT_SLUTTDATO'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterPaDato(builder: SearchSourceBuilder, order: SortOrder, felt: String) {
-        val expression = """
-                    if (doc.containsKey('$felt') && !doc['$felt'].empty) {
-                        return doc['$felt'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterTildeltTidspunkt(builder: SearchSourceBuilder, order: SortOrder) {
-        val expression = """
-                    if (doc.containsKey('$TILDELT_TIDSPUNKT') && !doc['$TILDELT_TIDSPUNKT'].empty) {
-                        return doc['$TILDELT_TIDSPUNKT'].value.toInstant().toEpochMilli();
-                    } else {
-                        return 33064243200001.0;
-                    }
-                    
-                    """.trimIndent()
-
-        val script = Script(expression)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterEnsligeForsorgereUtlopsDato(builder: SearchSourceBuilder, order: SortOrder) {
-        val expresion = """
-                if (doc.containsKey('$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_UTLOPSDATO') && !doc['$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_UTLOPSDATO'].empty) {
-                    return doc['$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_UTLOPSDATO'].value.toInstant().toEpochMilli();
-                }
-                else {
-                  return 0;
-                }
-                
-                """.trimIndent()
-        val script = Script(expresion)
-        val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
-        scriptBuilder.order(order)
-        builder.sort(scriptBuilder)
-    }
-
-    private fun sorterEnsligeForsorgereOmBarnet(builder: SearchSourceBuilder, order: SortOrder) {
-        val expresion = """
-                if (doc.containsKey('$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_YNGSTE_BARNS_FØDSELSDATO') && !doc['$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_YNGSTE_BARNS_FØDSELSDATO'].empty) {
-                    return doc['$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_YNGSTE_BARNS_FØDSELSDATO'].value.toInstant().toEpochMilli();
-                }
-                else {
-                    return 0;
-                }
-                
-                """.trimIndent()
-        val script = Script(expresion)
         val scriptBuilder = ScriptSortBuilder(script, ScriptSortType.NUMBER)
         scriptBuilder.order(order)
         builder.sort(scriptBuilder)
@@ -1040,6 +770,35 @@ class OpensearchSortQueryBuilder {
             "$ENSLIGE_FORSORGERE_OVERGANGSSTONAD.$ENSLIGE_FORSORGERE_OVERGANGSSTONAD_HAR_AKTIVITETSPLIKT",
             order
         )
+    }
+
+    private fun sorterPaDato(
+        builder: SearchSourceBuilder,
+        order: SortOrder,
+        felt: String,
+        verdiNarDatoMangler: Double = DATO_LANGT_FREM_I_TID
+    ) {
+        val expression = """
+                    if (doc.containsKey('$felt') && !doc['$felt'].empty) {
+                        return doc['$felt'].value.toInstant().toEpochMilli();
+                    } else {
+                        return $verdiNarDatoMangler;
+                    }
+                    
+                    """.trimIndent()
+
+        val scriptBuilder = ScriptSortBuilder(Script(expression), ScriptSortType.NUMBER)
+        scriptBuilder.order(order)
+        builder.sort(scriptBuilder)
+    }
+
+    private fun sorterPaDatoMedTommeSist(builder: SearchSourceBuilder, order: SortOrder, felt: String) {
+        val verdiNarDatoMangler = if (order == SortOrder.ASC) DATO_LANGT_FREM_I_TID else 0.0
+        sorterPaDato(builder, order, felt, verdiNarDatoMangler)
+    }
+
+    private fun sorterPaHendelse(builder: SearchSourceBuilder, order: SortOrder, kategori: Kategori, felt: String) {
+        builder.sort("$HENDELSER.${kategori.name}.$felt", order)
     }
 
     private fun addSecondarySort(searchSourceBuilder: SearchSourceBuilder) {
