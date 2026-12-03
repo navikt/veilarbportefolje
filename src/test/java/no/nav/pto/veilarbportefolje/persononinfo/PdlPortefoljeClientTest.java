@@ -38,7 +38,7 @@ public class PdlPortefoljeClientTest {
         server.start();
 
         this.pdlPortefoljeClient = new PdlPortefoljeClient(
-                new PdlClientImpl("http://localhost:" + server.port(), () -> "SYSTEM_TOKEN"));
+                new PdlClientImpl("http://localhost:" + server.port(), () -> "SYSTEM_TOKEN", "B555"));
     }
 
     @AfterEach
