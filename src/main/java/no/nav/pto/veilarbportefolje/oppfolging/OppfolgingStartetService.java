@@ -13,8 +13,10 @@ import no.nav.pto.veilarbportefolje.domene.NavKontor;
 import no.nav.pto.veilarbportefolje.ensligforsorger.EnsligeForsorgereService;
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriService;
 import no.nav.pto.veilarbportefolje.huskelapp.HuskelappService;
+import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata;
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer;
 import no.nav.pto.veilarbportefolje.oppfolging.domene.OppfolgingData;
+import no.nav.pto.veilarbportefolje.oppfolging.dto.GjeldendeOppfolgingsperiodeDTO;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerRepositoryV3;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerServiceV2;
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakService;
@@ -41,6 +43,7 @@ import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
 @RequiredArgsConstructor
 public class OppfolgingStartetService {
     private final OppfolgingRepositoryV2 oppfolgingRepositoryV2;
+    private final OppfolgingsRepository oppfolgingsRepository;
     private final OpensearchIndexer opensearchIndexer;
     private final PdlService pdlService;
     private final Siste14aVedtakService siste14aVedtakService;
@@ -72,6 +75,10 @@ public class OppfolgingStartetService {
             // upsertNavKontor, altså oppdatering av den nye ao_kontor-tabellen kalles dypere ned
             startOppfolging(aktorId, oppfolgingStartetDate, navKontor, oppfolgingsperiodeUuid);
         }
+    }
+
+    public void behandleGjeldendeOppfolgiongsperiodeMelding(GjeldendeOppfolgingsperiodeDTO oppfolgingDto, KafkaRecordMetadata kafkaMetadata) {
+        oppfolgingsRepository.settUnderOppfolging(oppfolgingDto, kafkaMetadata);
     }
 
     private void oppdaterEnhetVedKontorbytteHuskelappFargekategori(Fnr fnr, AktorId aktorId, Optional<NavKontor> gammeltNavKontor, NavKontor nyttNavKontor) {

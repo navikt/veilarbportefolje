@@ -90,6 +90,27 @@ public class PostgresTable {
         public static final String OPPFOLGINGSPERIODE_ID = "OPPFOLGINGSPERIODE_ID";
     }
 
+    public static final class KAFKA_OPPFOLGINGSPERIODE_MELDING {
+        private KAFKA_OPPFOLGINGSPERIODE_MELDING() { /* no-op */ }
+
+        public static final String TABLE_NAME = "KAFKA_OPPFOLGINGSPERIODE_MELDING";
+
+        public static final String AKTOR_ID = "AKTOR_ID";
+        public static final String IDENT = "IDENT";
+        public static final String SISTE_ENDRINGS_TYPE = "SISTE_ENDRINGS_TYPE";
+        public static final String START_TIDSPUNKT = "START_TIDSPUNKT";
+        public static final String SLUTT_TIDSPUNKT = "SLUTT_TIDSPUNKT";
+        public static final String KONTOR_NAVN = "KONTOR_NAVN";
+        public static final String KONTOR_ID = "KONTOR_ID";
+        public static final String OPPFOLGINGSPERIODE_UUID = "OPPFOLGINGSPERIODE_UUID";
+        public static final String PRODUCER_TIMESTAMP = "PRODUCER_TIMESTAMP";
+        public static final String RECORD_OFFSET = "RECORD_OFFSET";
+        public static final String RECORD_PARTITION = "RECORD_PARTITION";
+        public static final String RECORD_KEY = "RECORD_KEY";
+        public static final String RAD_OPPRETTET = "RAD_OPPRETTET";
+        public static final String RAD_OPPDATERT = "RAD_OPPDATERT";
+    }
+
     public static final class OPPFOLGINGSBRUKER_ARENA_V2 {
         private OPPFOLGINGSBRUKER_ARENA_V2() { /* no-op */ }
 
