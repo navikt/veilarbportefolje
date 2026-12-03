@@ -28,7 +28,8 @@ import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
  * Håndterer oppfølgingsbrukerdata fra Arena i tabellen OPPFOLGINGSBRUKER_ARENA_V2.
  * <p>
  * Data kommer inn fra Kafka-topic aapen-fo-endringPaaOppfoelgingsBruker-v2 (kun for brukere under oppfølging),
- * og hentes fra veilarbarena ved start av oppfølging. Data brukes ut i opensearch-indeksering (kvalifiseringsgruppekode),
+ * og hentes fra veilarbarena ved start av oppfølging. Data brukes ut i opensearch-indeksering via
+ * PostgresOpensearchMapperV2 (kvalifiseringsgruppekode og aapordinerutlopsdato for BATT),
  * møteplan og filtervalg for bosted og personopprinnelse per enhet (nav_kontor).
  * <p>
  * Historiske identer: data lagres på fnr-et Arena sender, som kan være et historisk fnr. Det skal kun finnes én rad

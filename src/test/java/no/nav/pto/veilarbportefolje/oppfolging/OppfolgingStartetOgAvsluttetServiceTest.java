@@ -517,6 +517,6 @@ class OppfolgingStartetOgAvsluttetServiceTest extends EndToEndTest {
                 Hovedmaal.BEHOLDEA.name(),
                 endret_dato
         );
-        oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(oppfolgingsbruker, new NavKontor(oppfolgingsbruker.nav_kontor()), aktorId);
+        oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(oppfolgingsbruker, new NavKontor(oppfolgingsbruker.nav_kontor()), aktorId, List.of(fnr));
     }
 }

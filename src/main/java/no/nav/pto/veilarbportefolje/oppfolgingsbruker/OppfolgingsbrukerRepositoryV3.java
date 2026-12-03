@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 
-import static no.nav.pto.veilarbportefolje.database.PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.ENDRET_DATO;
+import static no.nav.pto.veilarbportefolje.database.PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.*;
 import static no.nav.pto.veilarbportefolje.postgres.PostgresUtils.queryForObjectOrNull;
 import static no.nav.pto.veilarbportefolje.util.DateUtils.toTimestamp;
 import static no.nav.pto.veilarbportefolje.util.DateUtils.toZonedDateTime;
@@ -81,24 +81,6 @@ public class OppfolgingsbrukerRepositoryV3 {
         return fnrIdenter.stream().map(Fnr::get).collect(Collectors.joining(",", "{", "}"));
     }
 
-    public void upsertNavKontor(AktorId aktorId, Fnr fnr, NavKontor navKontor) {
-        var params = new MapSqlParameterSource()
-                .addValue("ident", fnr.get())
-                .addValue("navKontor", navKontor.getValue())
-                .addValue("aktorId", aktorId.get());
-        dbNamed.update("""
-                    INSERT INTO ao_kontor (ident, kontor_id, aktorid) VALUES (:ident, :navKontor, :aktorId)
-                    ON CONFLICT (aktorid) DO UPDATE SET ident = EXCLUDED.ident, kontor_id = EXCLUDED.kontor_id, updated_at = CURRENT_TIMESTAMP
-                """, params);
-    }
-
-    public void slettNavKontor(AktorId aktorId) {
-        var params = new MapSqlParameterSource()
-                .addValue("aktorId", aktorId.get());
-        dbNamed.update("""
-                    DELETE FROM ao_kontor WHERE aktorid = :aktorId
-                """, params);
-    }
 
     private int upsert(OppfolgingsbrukerEntity oppfolgingsbruker) {
         return db.update("""
@@ -127,6 +109,27 @@ public class OppfolgingsbrukerRepositoryV3 {
                 oppfolgingsbruker.hovedmaalkode(),
                 toTimestamp(oppfolgingsbruker.endret_dato())
         );
+    }
+
+    public Map<String, OppfolgingsbrukerEntity> hentOppfolgingsbrukerPerIdent(List<String> fnrs) {
+        if (fnrs.isEmpty()) {
+            return Map.of();
+        }
+        return db.query(
+                        "SELECT * FROM oppfolgingsbruker_arena_v2 WHERE fodselsnr = ANY (?::varchar[])",
+                        (rs, i) -> new OppfolgingsbrukerEntity(
+                                rs.getString(FODSELSNR),
+                                rs.getString(FORMIDLINGSGRUPPEKODE),
+                                toZonedDateTime(rs.getTimestamp(ISERV_FRA_DATO)),
+                                rs.getString(NAV_KONTOR),
+                                rs.getString(KVALIFISERINGSGRUPPEKODE),
+                                rs.getString(RETTIGHETSGRUPPEKODE),
+                                rs.getString(HOVEDMAALKODE),
+                                toZonedDateTime(rs.getTimestamp(ENDRET_DATO))
+                        ),
+                        fnrs.stream().collect(Collectors.joining(",", "{", "}")))
+                .stream()
+                .collect(Collectors.toMap(OppfolgingsbrukerEntity::fodselsnr, entity -> entity));
     }
 
     @SneakyThrows
@@ -167,6 +170,28 @@ public class OppfolgingsbrukerRepositoryV3 {
                    OR (bd.diskresjonkode = '7' AND NOT :tilgangTilAdressebeskyttelseFortrolig::boolean)
                    OR (skjerming.er_skjermet AND NOT :tilgangTilEgenAnsatt::boolean)
                 """, params, String.class);
+    }
+
+
+
+    // Nav kontor fra ao_kontor tabell - dette bør flyttes et mer fornuftig sted etterhvert
+    public void upsertNavKontor(AktorId aktorId, Fnr fnr, NavKontor navKontor) {
+        var params = new MapSqlParameterSource()
+                .addValue("ident", fnr.get())
+                .addValue("navKontor", navKontor.getValue())
+                .addValue("aktorId", aktorId.get());
+        dbNamed.update("""
+                    INSERT INTO ao_kontor (ident, kontor_id, aktorid) VALUES (:ident, :navKontor, :aktorId)
+                    ON CONFLICT (aktorid) DO UPDATE SET ident = EXCLUDED.ident, kontor_id = EXCLUDED.kontor_id, updated_at = CURRENT_TIMESTAMP
+                """, params);
+    }
+
+    public void slettNavKontor(AktorId aktorId) {
+        var params = new MapSqlParameterSource()
+                .addValue("aktorId", aktorId.get());
+        dbNamed.update("""
+                    DELETE FROM ao_kontor WHERE aktorid = :aktorId
+                """, params);
     }
 
     public Optional<NavKontor> hentNavKontor(AktorId aktorId) {
