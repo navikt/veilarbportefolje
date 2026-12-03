@@ -17,10 +17,26 @@ import org.springframework.stereotype.Service;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
 
+/**
+ * Håndterer oppfølgingsbrukerdata fra Arena i tabellen OPPFOLGINGSBRUKER_ARENA_V2.
+ * <p>
+ * Data kommer inn fra Kafka-topic aapen-fo-endringPaaOppfoelgingsBruker-v2 (kun for brukere under oppfølging),
+ * og hentes fra veilarbarena ved start av oppfølging. Data brukes ut i opensearch-indeksering (kvalifiseringsgruppekode),
+ * møteplan og filtervalg for bosted og personopprinnelse per enhet (nav_kontor).
+ * <p>
+ * Historiske identer: data lagres på fnr-et Arena sender, som kan være et historisk fnr. Det skal kun finnes én rad
+ * per person, så ved lagring slettes rader på personens andre fnr-identer, og meldinger med eldre endret_dato enn en
+ * eksisterende rad på noen av identene forkastes. Ved lesing må det derfor slås opp på tvers av alle identer.
+ * <p>
+ * Data slettes for alle fnr-identer når oppfølging avsluttes.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -54,7 +70,7 @@ public class OppfolgingsbrukerServiceV2 extends KafkaCommonNonKeyedConsumerServi
                 Optional.ofNullable(kafkaMelding.getRettighetsgruppe()).map(Rettighetsgruppe::name).orElse(null),
                 Optional.ofNullable(kafkaMelding.getHovedmaal()).map(Hovedmaal::name).orElse(null),
                 kafkaMelding.getSistEndretDato());
-        oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(oppfolgingsbruker, null, null);
+        oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(oppfolgingsbruker, null, null, hentAlleFnrIdenterForBruker(Fnr.of(fodselsnummer)));
 
         brukerServiceV2.hentAktorId(Fnr.of(fodselsnummer))
                 .ifPresent(id -> {
@@ -84,7 +100,7 @@ public class OppfolgingsbrukerServiceV2 extends KafkaCommonNonKeyedConsumerServi
                 oppfolgingsbrukerDTO.get().getSistEndretDato()
         );
 
-        oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(oppfolgingsbrukerEntity, navKontor, aktorId);
+        oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(oppfolgingsbrukerEntity, navKontor, aktorId, hentAlleFnrIdenterForBruker(fnr));
         secureLog.info("Oppfolgingsbruker hentet og lagret for aktorId: {} / fnr: {}.", aktorId, fnr);
     }
 
@@ -95,7 +111,7 @@ public class OppfolgingsbrukerServiceV2 extends KafkaCommonNonKeyedConsumerServi
         }
 
         try {
-            int raderSlettet = oppfolgingsbrukerRepositoryV3.slettOppfolgingsbruker(maybeFnr.get());
+            int raderSlettet = oppfolgingsbrukerRepositoryV3.slettOppfolgingsbruker(hentAlleFnrIdenterForBruker(maybeFnr.get()));
             oppfolgingsbrukerRepositoryV3.slettNavKontor(aktorId);
 
             if (raderSlettet != 0) {
@@ -112,6 +128,12 @@ public class OppfolgingsbrukerServiceV2 extends KafkaCommonNonKeyedConsumerServi
             );
             throw new RuntimeException("Kunne ikke slette oppfolgingsbruker");
         }
+    }
+
+    private List<Fnr> hentAlleFnrIdenterForBruker(Fnr fnr) {
+        Set<String> identer = new LinkedHashSet<>(pdlIdentRepository.hentFnrIdenterForBruker(fnr.get()).identer());
+        identer.add(fnr.get());
+        return identer.stream().map(Fnr::of).toList();
     }
 }
 

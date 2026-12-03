@@ -19,6 +19,7 @@ import java.sql.ResultSet;
 import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 
 import static no.nav.pto.veilarbportefolje.database.PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.ENDRET_DATO;
@@ -35,34 +36,49 @@ public class OppfolgingsbrukerRepositoryV3 {
     private final NamedParameterJdbcTemplate dbNamed;
 
     @Transactional
-    public int leggTilEllerEndreOppfolgingsbruker(OppfolgingsbrukerEntity oppfolgingsbruker, NavKontor navKontor, AktorId aktorId) {
+    public int leggTilEllerEndreOppfolgingsbruker(OppfolgingsbrukerEntity oppfolgingsbruker, NavKontor navKontor, AktorId aktorId, List<Fnr> alleFnrIdenter) {
         if (oppfolgingsbruker == null || oppfolgingsbruker.fodselsnr() == null) {
             return 0;
         }
 
-        Optional<ZonedDateTime> sistEndretDato = getEndretDatoForUpdate(Fnr.of(oppfolgingsbruker.fodselsnr()));
+        String fnr = oppfolgingsbruker.fodselsnr();
+        List<Fnr> identer = Stream.concat(alleFnrIdenter.stream(), Stream.of(Fnr.of(fnr)))
+                .map(Fnr::get)
+                .distinct()
+                .map(Fnr::of)
+                .toList();
+
+        Optional<ZonedDateTime> sistEndretDato = getSisteEndretDatoForUpdate(identer);
         if (oppfolgingsbruker.endret_dato() == null || (sistEndretDato.isPresent() && sistEndretDato.get().isAfter(oppfolgingsbruker.endret_dato()))) {
             return 0;
         }
 
+        slettOppfolgingsbruker(identer.stream().filter(ident -> !ident.get().equals(fnr)).toList());
         var rowsChanged = upsert(oppfolgingsbruker);
-        if (navKontor != null) upsertNavKontor(aktorId, Fnr.of(oppfolgingsbruker.fodselsnr()), navKontor);
+        if (navKontor != null) upsertNavKontor(aktorId, Fnr.of(fnr), navKontor);
         return rowsChanged;
     }
 
-    public int slettOppfolgingsbruker(Fnr fnr) {
+    public int slettOppfolgingsbruker(List<Fnr> fnrIdenter) {
+        if (fnrIdenter.isEmpty()) {
+            return 0;
+        }
         return db.update(
-                String.format("DELETE FROM %s WHERE fodselsnr = ?", PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.TABLE_NAME),
-                fnr.get()
+                String.format("DELETE FROM %s WHERE fodselsnr = ANY (?::varchar[])", PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.TABLE_NAME),
+                fnrListParam(fnrIdenter)
         );
     }
 
+    private Optional<ZonedDateTime> getSisteEndretDatoForUpdate(List<Fnr> fnrIdenter) {
+        String sql = "SELECT endret_dato FROM oppfolgingsbruker_arena_v2 WHERE fodselsnr = ANY (?::varchar[]) for update";
+        return db.query(sql, this::mapTilZonedDateTime, fnrListParam(fnrIdenter))
+                .stream()
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
+    }
 
-    private Optional<ZonedDateTime> getEndretDatoForUpdate(Fnr fnr) {
-        String sql = "SELECT endret_dato FROM oppfolgingsbruker_arena_v2 WHERE fodselsnr = ? for update";
-        return Optional.ofNullable(
-                queryForObjectOrNull(() -> db.queryForObject(sql, this::mapTilZonedDateTime, fnr.get()))
-        );
+    private static String fnrListParam(List<Fnr> fnrIdenter) {
+        return fnrIdenter.stream().map(Fnr::get).collect(Collectors.joining(",", "{", "}"));
     }
 
     public void upsertNavKontor(AktorId aktorId, Fnr fnr, NavKontor navKontor) {
