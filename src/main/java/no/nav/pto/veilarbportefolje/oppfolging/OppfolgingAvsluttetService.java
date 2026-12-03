@@ -99,7 +99,7 @@ public class OppfolgingAvsluttetService {
         secureLog.info("Bruker: {} har avsluttet oppfølging og er slettet", aktorId);
     }
 
-    public void avsluttOppfolgingsperiode(AktorId aktorId, ZonedDateTime avsluttetDato) {
+    public void behandleAvsluttOppfolgingsperiode(AktorId aktorId, ZonedDateTime avsluttetDato) {
         Optional<OppfolgingsperiodeDTO> oppfolgingsbruker = oppfolgingsRepository.hentOppfolgingData(aktorId);
 
         if (oppfolgingsbruker.isEmpty()) {
@@ -113,11 +113,11 @@ public class OppfolgingAvsluttetService {
             // Dersom avsluttet dato er før nåværende startdato skal vi ikke prosessere meldingen,
             // da det mest trolig er en "utdatert" melding. Dette kan eksempelvis skje ved replaying av topic
             // hvor det ligger igjen gamle meldinger som ikke har blitt compactet ennå.
-            secureLog.info("Fikk avslutt melding for Aktør-ID {} men personen har en nyere startdato i oppfølgingsdata. " +
+            secureLog.info("Fikk avslutt melding for Aktør-ID {} men personen har en nyere startdato i kafka_oppfølgingsperiode_melding. " +
                     "Sluttdato i mottatt melding: {}, startdato i nåværende oppfølgingsdata: {}, oppfolgingsperiodeId: {}" +
                     "Ignorerer melding.", aktorId.get(), avsluttetDato, oppfolgingsStartTidspunkt, oppfolgingsbruker.get().getOppfolgingsperiodeId());
             return;
         }
-            oppfolgingsRepository.slettOppfolgingData(aktorId);
+            oppfolgingsRepository.slettSisteOppfolgingsPeriode(aktorId);
     }
 }

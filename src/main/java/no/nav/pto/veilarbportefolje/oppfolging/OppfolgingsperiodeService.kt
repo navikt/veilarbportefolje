@@ -6,8 +6,9 @@ import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordConsumerService
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
 import no.nav.pto.veilarbportefolje.oppfolging.dto.AvsluttetOppfolgingsperiodeDTO
-import no.nav.pto.veilarbportefolje.oppfolging.dto.GjeldendeOppfolgingsperiodeDTO
+import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsKontorEndretDTO
 import no.nav.pto.veilarbportefolje.oppfolging.dto.SisteOppfolgingsperiodeDTO
+import no.nav.pto.veilarbportefolje.oppfolging.dto.StartOppfolgingsperiodeDTO
 import no.nav.pto.veilarbportefolje.util.SecureLog
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -31,8 +32,15 @@ class OppfolgingsPeriodeService(
         }
 
         when (kafkaRecord) {
-            is GjeldendeOppfolgingsperiodeDTO -> {
-                oppfolgingStartetService.behandleGjeldendeOppfolgiongsperiodeMelding(
+            is StartOppfolgingsperiodeDTO -> {
+                oppfolgingStartetService.behandleOppfolgingStartetMelding(
+                    kafkaRecord,
+                    kafkaRecordMetadata
+                )
+            }
+
+            is OppfolgingsKontorEndretDTO -> {
+                oppfolgingStartetService.behandleOppfolgingsKontorEndretMelding(
                     kafkaRecord,
                     kafkaRecordMetadata
                 )
@@ -48,7 +56,7 @@ class OppfolgingsPeriodeService(
                     kafkaRecord.aktorId,
                     kafkaRecord.oppfolgingsperiodeUuid
                 )
-                oppfolgingAvsluttetService.avsluttOppfolgingsperiode(
+                oppfolgingAvsluttetService.behandleAvsluttOppfolgingsperiode(
                     AktorId.of(kafkaRecord.aktorId),
                     kafkaRecord.sluttTidspunkt
                 )

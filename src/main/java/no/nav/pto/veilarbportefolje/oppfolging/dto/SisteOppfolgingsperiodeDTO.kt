@@ -12,8 +12,8 @@ data class KontorDto(
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "sisteEndringsType", visible = true)
 @JsonSubTypes(
-    JsonSubTypes.Type(value = GjeldendeOppfolgingsperiodeDTO::class, name = "OPPFOLGING_STARTET"),
-    JsonSubTypes.Type(value = GjeldendeOppfolgingsperiodeDTO::class, name = "ARBEIDSOPPFOLGINGSKONTOR_ENDRET"),
+    JsonSubTypes.Type(value = StartOppfolgingsperiodeDTO::class, name = "OPPFOLGING_STARTET"),
+    JsonSubTypes.Type(value = OppfolgingsKontorEndretDTO::class, name = "ARBEIDSOPPFOLGINGSKONTOR_ENDRET"),
     JsonSubTypes.Type(value = AvsluttetOppfolgingsperiodeDTO::class, name = "OPPFOLGING_AVSLUTTET")
 )
 abstract class SisteOppfolgingsperiodeDTO (
@@ -27,9 +27,22 @@ abstract class SisteOppfolgingsperiodeDTO (
     val producerTimestamp: ZonedDateTime = ZonedDateTime.now()
 )
 
-class GjeldendeOppfolgingsperiodeDTO(
+class StartOppfolgingsperiodeDTO(
     oppfolgingsperiodeUuid: UUID,
-    sisteEndringsType: SisteEndringsType,
+    sisteEndringsType: SisteEndringsType = SisteEndringsType.OPPFOLGING_STARTET,
+    aktorId: String,
+    ident: String,
+    startTidspunkt: ZonedDateTime,
+    override val sluttTidspunkt: ZonedDateTime? = null,
+    override val kontor: KontorDto?,
+    producerTimestamp: ZonedDateTime = ZonedDateTime.now(),
+) : SisteOppfolgingsperiodeDTO(
+    oppfolgingsperiodeUuid, sisteEndringsType, aktorId, ident, startTidspunkt, sluttTidspunkt, kontor, producerTimestamp,
+)
+
+class OppfolgingsKontorEndretDTO(
+    oppfolgingsperiodeUuid: UUID,
+    sisteEndringsType: SisteEndringsType = SisteEndringsType.ARBEIDSOPPFOLGINGSKONTOR_ENDRET,
     aktorId: String,
     ident: String,
     startTidspunkt: ZonedDateTime,
@@ -42,7 +55,7 @@ class GjeldendeOppfolgingsperiodeDTO(
 
 class AvsluttetOppfolgingsperiodeDTO(
     oppfolgingsperiodeUuid: UUID,
-    sisteEndringsType: SisteEndringsType,
+    sisteEndringsType: SisteEndringsType = SisteEndringsType.OPPFOLGING_AVSLUTTET,
     aktorId: String,
     ident: String,
     startTidspunkt: ZonedDateTime,
