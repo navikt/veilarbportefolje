@@ -5,6 +5,7 @@ import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
 import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.*
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
+import no.nav.pto.veilarbportefolje.opensearch.OpensearchSortQueryBuilder.Companion.DATO_LANGT_FREM_I_TID
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.AKTIVITET_MOTE_STARTDATO
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.AKTIVITET_UTLOPSDATOER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.ALLE_AKTIVITETER_MOTE_STARTDATO
@@ -100,7 +101,6 @@ class OpensearchSortQueryBuilder {
      * Tar i mot en [SearchSourceBuilder] og utvider denne med sorteringsqueryer basert på valgt sorteringsrekkefølge,
      * sorteringsfelt og valgte filter.
      *
-     *
      * Merk: [Sorteringsfelt] er en enum som representerer lovlige sorteringsfelter slik frontend har definert dem.
      * Disse mappes til felter i OpenSearch, dvs. for enkelte verdier av [Sorteringsfelt] kan det være at feltet
      * det faktisk sorteres på heter noe annet i OpenSearch. Siden [PortefoljebrukerOpensearchModell] er "fasiten" for hvilke felter
@@ -142,7 +142,11 @@ class OpensearchSortQueryBuilder {
                 builder.sort("$GJELDENDE_VEDTAK_14A.$GJELDENDE_VEDTAK_14A_FATTET_DATO", order)
 
             Sorteringsfelt.UTKAST_14A_STATUS -> builder.sort(UTKAST_14A_STATUS, order)
-            Sorteringsfelt.SISTE_ENDRING_DATO -> sorterSisteEndringTidspunkt(builder, order, filtervalg)
+            Sorteringsfelt.SISTE_ENDRING_DATO -> sorterPaDato(
+                builder,
+                order,
+                "$SISTE_ENDRINGER.${filtervalg.sisteEndringKategori}.$SISTE_ENDRINGER_TIDSPUNKT"
+            )
             Sorteringsfelt.FODELAND -> builder.sort(FOEDELAND_FULLT_NAVN, order)
             Sorteringsfelt.STATSBORGERSKAP -> builder.sort("$HOVED_STATSBORGERSKAP.statsborgerskap", order)
             Sorteringsfelt.STATSBORGERSKAP_GYLDIG_FRA -> builder.sort("$HOVED_STATSBORGERSKAP.gyldigFra", order)
@@ -174,8 +178,11 @@ class OpensearchSortQueryBuilder {
             Sorteringsfelt.UTDANNING_OG_SITUASJON_SIST_ENDRET ->
                 builder.sort("$ARBEIDSSOEKERREGISTERET.$OPPLYSNINGER.$OPPLYSNINGER_SENDT_INN_DATO", order)
 
-            Sorteringsfelt.HUSKELAPP_FRIST -> sorterPaDatoMedTommeSist(builder, order, "$HUSKELAPP.$HUSKELAPP_FRIST")
-            Sorteringsfelt.HUSKELAPP -> sorterPaDatoMedTommeSist(builder, order, "$HUSKELAPP.$HUSKELAPP_FRIST")
+            Sorteringsfelt.HUSKELAPP_FRIST, Sorteringsfelt.HUSKELAPP -> builder.sort(
+                "$HUSKELAPP.$HUSKELAPP_FRIST",
+                order
+            )
+
             Sorteringsfelt.HUSKELAPP_KOMMENTAR -> builder.sort("$HUSKELAPP.$HUSKELAPP_KOMMENTAR", order)
             Sorteringsfelt.HUSKELAPP_SIST_ENDRET -> sorterPaDato(builder, order, "$HUSKELAPP.$HUSKELAPP_ENDRET_DATO")
             Sorteringsfelt.FARGEKATEGORI -> builder.sort(FARGEKATEGORI, order)
@@ -245,6 +252,7 @@ class OpensearchSortQueryBuilder {
             Sorteringsfelt.DAGPENGER_RETTIGHETSTYPE -> builder.sort("$DAGPENGER.$DAGPENGER_RETTIGHETSTYPE", order)
             Sorteringsfelt.DAGPENGER_ANTALL_RESTERENDE_DAGER ->
                 builder.sort("$DAGPENGER.$DAGPENGER_ANTALL_RESTERENDE_DAGER", order)
+
             Sorteringsfelt.DAGPENGER_STANS -> sorterDagpengerStansDato(builder, order)
 
             // Alle kolonner som sorteres på samme verdi som sorteringsfelt-navnet
@@ -277,17 +285,6 @@ class OpensearchSortQueryBuilder {
         } else {
             builder.sort(AKTOER_ID, SortOrder.ASC)
         }
-    }
-
-    private fun sorterSisteEndringTidspunkt(builder: SearchSourceBuilder, order: SortOrder, filtervalg: Filtervalg) {
-        if (!filtervalg.harSisteEndringFilter()) {
-            return
-        }
-        sorterPaDato(
-            builder,
-            order,
-            "$SISTE_ENDRINGER.${filtervalg.sisteEndringKategori}.$SISTE_ENDRINGER_TIDSPUNKT"
-        )
     }
 
     private fun sorterTolkeSpraak(filtervalg: Filtervalg, builder: SearchSourceBuilder, order: SortOrder) {
@@ -375,6 +372,7 @@ class OpensearchSortQueryBuilder {
         return builder
     }
 
+    // Dagpenger uten dato betyr at de får status "løpende" i frontend, og de tilfellene må derfor spesialhåndteres her.
     private fun sorterDagpengerStansDato(builder: SearchSourceBuilder, order: SortOrder) {
         val verdiUtenDagpenger = if (order == SortOrder.ASC) 43064243200001.0 else 0.0
         val expression = """
@@ -429,8 +427,8 @@ class OpensearchSortQueryBuilder {
 
     /**
      * Brukere uten dato får [verdiNarDatoMangler] som sorteringsverdi.
-     * Om man bruker sorterPaDato med [DATO_LANGT_FREM_I_TID]: brukere uten dato havner sist ved stigende og først ved synkende sortering.
-     * Om man ønsker at de uten datoer alltid havner nederst/sist, bruk funksjonen sorterPaDatoMedTommeSist.
+     * Med [DATO_LANGT_FREM_I_TID] havner brukere uten dato sist ved stigende og først ved synkende sortering.
+     * Om brukere uten dato alltid skal havne sist, bruk heller vanlig feltsortering: builder.sort(felt, order).
      */
     private fun sorterPaDato(
         builder: SearchSourceBuilder,
@@ -447,10 +445,6 @@ class OpensearchSortQueryBuilder {
                     
                     """.trimIndent()
         sorterPaScript(builder, order, expression)
-    }
-
-    private fun sorterPaDatoMedTommeSist(builder: SearchSourceBuilder, order: SortOrder, felt: String) {
-        sorterPaDato(builder, order, felt, verdiForTommeSist(order))
     }
 
     private fun verdiForTommeSist(order: SortOrder): Double =
