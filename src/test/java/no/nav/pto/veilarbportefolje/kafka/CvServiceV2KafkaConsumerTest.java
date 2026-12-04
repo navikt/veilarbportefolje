@@ -37,7 +37,7 @@ public class CvServiceV2KafkaConsumerTest extends EndToEndTest {
     void set_under_oppfolging(){
         postgres.update("truncate TABLE OPPFOLGING_DATA");
         postgres.update("truncate TABLE oppfolgingsbruker_arena_v2");
-        postgres.update("truncate TABLE bruker_cv");
+        postgres.update("truncate TABLE bruker_registrert_cv");
         testDataClient.settBrukerUnderOppfolging(aktoerId1);
         testDataClient.settBrukerUnderOppfolging(aktoerId2);
         testDataClient.settBrukerUnderOppfolging(aktoerId3);
