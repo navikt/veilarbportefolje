@@ -55,6 +55,8 @@ import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14a
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlBrukerdataKafkaService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlResponses.PdlDokument;
+import no.nav.pto.veilarbportefolje.sisteaktivitet.SisteAktivitetMelding;
+import no.nav.pto.veilarbportefolje.sisteaktivitet.SisteAktivitetService;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestKafkaMelding;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestService;
 import no.nav.pto.veilarbportefolje.skjerming.SkjermedePersonerService;
@@ -120,6 +122,8 @@ public class KafkaConfigCommon {
         ARBEIDSSOEKER_PROFILERING_TOPIC("paw.arbeidssoker-profilering-v1"),
 
         AIVEN_AKTIVITER_TOPIC("pto.aktivitet-portefolje-v1"),
+
+        SISTE_AKTIVITET_TOPIC("siste-aktivitet-hendelse-v1"),
 
         UTDANNINGS_AKTIVITET_ARENA_TOPIC("teamarenanais.aapen-arena-utdanningsaktivitetendret-v1-" + requireKafkaTopicPostfix()),
 
@@ -195,7 +199,8 @@ public class KafkaConfigCommon {
             Utkast14aStatusendringService utkast14aStatusendringService,
             VeilederTilordnetService veilederTilordnetService,
             YtelserKafkaService ytelserKafkaService,
-            YtelsesService ytelsesService
+            YtelsesService ytelsesService,
+            SisteAktivitetService sisteAktivitetService
     ) {
         KafkaConsumerRepository consumerRepository = new PostgresJdbcTemplateConsumerRepository(jdbcTemplate);
         MeterRegistry prometheusMeterRegistry = new MetricsReporter.ProtectedPrometheusMeterRegistry();
@@ -210,6 +215,16 @@ public class KafkaConfigCommon {
                                         Deserializers.stringDeserializer(),
                                         Deserializers.jsonDeserializer(UtdanningsAktivitetDTO.class),
                                         utdanningsAktivitetService::behandleKafkaRecord
+                                ),
+                        new KafkaConsumerClientBuilder.TopicConfig<String, SisteAktivitetMelding>()
+                                .withLogging()
+                                .withMetrics(prometheusMeterRegistry)
+                                .withStoreOnFailure(consumerRepository)
+                                .withConsumerConfig(
+                                        Topic.SISTE_AKTIVITET_TOPIC.topicName,
+                                        Deserializers.stringDeserializer(),
+                                        Deserializers.jsonDeserializer(SisteAktivitetMelding.class),
+                                        sisteAktivitetService::behandleKafkaRecord
                                 ),
                         new KafkaConsumerClientBuilder.TopicConfig<String, GruppeAktivitetDTO>()
                                 .withLogging()
