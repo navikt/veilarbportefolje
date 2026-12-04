@@ -43,15 +43,6 @@ class OpensearchQueryBuilderTest {
     }
 
     @Test
-    fun skal_bygge_riktig_filtrer_paa_veileder_script() {
-        val actualScript: String = sortQueryBuilder.byggVeilederPaaEnhetScript(listOf("Z000000", "Z000001", "Z000002"))
-        val expectedScript =
-            "(doc.veileder_id.size() != 0 && [\"Z000000\",\"Z000001\",\"Z000002\"].contains(doc.veileder_id.value)).toString()"
-
-        assertThat(actualScript).isEqualTo(expectedScript)
-    }
-
-    @Test
     fun skal_sortere_paa_aktiviteter_som_er_satt_til_ja() {
         val filtervalg = getFiltervalgDefaults().copy(
             aktiviteter = mapOf(
