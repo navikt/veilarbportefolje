@@ -13,6 +13,7 @@ import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriService;
 import no.nav.pto.veilarbportefolje.huskelapp.HuskelappService;
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer;
 import no.nav.pto.veilarbportefolje.oppfolging.domene.OppfolgingData;
+import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsperiodeDTO;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerServiceV2;
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository;
@@ -38,6 +39,7 @@ import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
 public class OppfolgingAvsluttetService {
     private final HuskelappService huskelappService;
     private final OppfolgingRepositoryV2 oppfolgingRepositoryV2;
+    private final OppfolgingsRepository oppfolgingsRepository;
     private final CVServiceV2 cvServiceV2;
     private final PdlService pdlService;
     private final OpensearchIndexer opensearchIndexer;
@@ -95,5 +97,27 @@ public class OppfolgingAvsluttetService {
         arbeidssoekerregisterService.slettArbeidssoekerregisterDataVedAvsluttOppfolging(aktorId, maybeFnr);
         opensearchIndexer.slettDokumenter(List.of(aktorId));
         secureLog.info("Bruker: {} har avsluttet oppfølging og er slettet", aktorId);
+    }
+
+    public void behandleAvsluttOppfolgingsperiode(AktorId aktorId, ZonedDateTime avsluttetDato) {
+        Optional<OppfolgingsperiodeDTO> oppfolgingsbruker = oppfolgingsRepository.hentOppfolgingData(aktorId);
+
+        if (oppfolgingsbruker.isEmpty()) {
+            // Dersom personen ikke er under oppfølging er det ingenting å foreta seg
+            secureLog.info("Fikk avslutt melding for Aktør-ID {} men fant ingen oppfølgingdata på personen. Ignorerer melding.", aktorId.get());
+            return;
+        }
+
+        ZonedDateTime oppfolgingsStartTidspunkt = toZonedDateTime(oppfolgingsbruker.get().getStartDato());
+        if (avsluttetDato.isBefore(oppfolgingsStartTidspunkt)) {
+            // Dersom avsluttet dato er før nåværende startdato skal vi ikke prosessere meldingen,
+            // da det mest trolig er en "utdatert" melding. Dette kan eksempelvis skje ved replaying av topic
+            // hvor det ligger igjen gamle meldinger som ikke har blitt compactet ennå.
+            secureLog.info("Fikk avslutt melding for Aktør-ID {} men personen har en nyere startdato i kafka_oppfølgingsperiode_melding. " +
+                    "Sluttdato i mottatt melding: {}, startdato i nåværende oppfølgingsdata: {}, oppfolgingsperiodeId: {}" +
+                    "Ignorerer melding.", aktorId.get(), avsluttetDato, oppfolgingsStartTidspunkt, oppfolgingsbruker.get().getOppfolgingsperiodeId());
+            return;
+        }
+            oppfolgingsRepository.slettSisteOppfolgingsPeriode(aktorId);
     }
 }
