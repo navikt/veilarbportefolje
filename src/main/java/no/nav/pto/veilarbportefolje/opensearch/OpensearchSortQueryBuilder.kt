@@ -341,7 +341,7 @@ class OpensearchSortQueryBuilder {
         sorterPaScript(builder, order, "$expression\nreturn 0;")
     }
 
-    fun sorterValgteAktiviteter(
+    private fun sorterValgteAktiviteter(
         filtervalg: Filtervalg,
         builder: SearchSourceBuilder,
         order: SortOrder

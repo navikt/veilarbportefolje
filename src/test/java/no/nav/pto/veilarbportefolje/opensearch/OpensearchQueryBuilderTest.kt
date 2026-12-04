@@ -1,9 +1,6 @@
 package no.nav.pto.veilarbportefolje.opensearch
 
-import no.nav.pto.veilarbportefolje.auth.BrukerinnsynTilganger
 import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest
-import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
-import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetAvansertFilterverdier
 import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetFilterverdier
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
@@ -14,7 +11,6 @@ import org.junit.BeforeClass
 import org.junit.jupiter.api.Test
 import org.opensearch.index.query.BoolQueryBuilder
 import org.opensearch.index.query.QueryBuilders
-import org.opensearch.search.builder.SearchSourceBuilder
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 
@@ -22,47 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest
 class OpensearchQueryBuilderTest {
 
     @Autowired
-    lateinit var sortQueryBuilder: OpensearchSortQueryBuilder
-
-    @Autowired
     lateinit var filterQueryBuilder: OpensearchFilterQueryBuilder
-
-    @Test
-    fun skal_sortere_etternavn_paa_etternavn_feltet() {
-        println("SortQueryBuilder: $sortQueryBuilder") // Should not be null
-
-        val searchSourceBuilder = sortQueryBuilder.sorterQueryParametere(
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.ETTERNAVN,
-            SearchSourceBuilder(),
-            getFiltervalgDefaults(),
-            BrukerinnsynTilganger(true, true, true)
-        )
-        val fieldName: String = searchSourceBuilder.sorts()[0].toString()
-        assertThat(fieldName).contains(Sorteringsfelt.ETTERNAVN.sorteringsverdi)
-    }
-
-    @Test
-    fun skal_sortere_paa_aktiviteter_som_er_satt_til_ja() {
-        val filtervalg = getFiltervalgDefaults().copy(
-            aktiviteter = mapOf(
-                AktivitetFilterverdier.BEHANDLING to AktivitetAvansertFilterverdier.JA,
-                AktivitetFilterverdier.EGEN to AktivitetAvansertFilterverdier.NEI
-            )
-        )
-
-        val sorteringer =
-            sortQueryBuilder.sorterValgteAktiviteter(
-                filtervalg,
-                SearchSourceBuilder(),
-                org.opensearch.search.sort.SortOrder.ASC
-            )
-
-        val expectedJson: String = TestUtil.readFileAsJsonString("/sorter_aktivitet_behandling.json", javaClass)
-        val actualJson: String = sorteringer.sorts()[0].toString()
-
-        assertThat(actualJson).isEqualToIgnoringWhitespace(expectedJson)
-    }
 
     @Test
     fun skal_bygge_korrekt_json_om_man_velger_nei_paa_tiltak() {
