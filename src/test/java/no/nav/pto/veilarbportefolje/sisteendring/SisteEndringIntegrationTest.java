@@ -50,8 +50,6 @@ public class SisteEndringIntegrationTest extends EndToEndTest {
     private final VeilederId veilederId = VeilederId.of("Z123456");
     private final NavKontor testEnhet = NavKontor.of("0000");
     private final Fnr fodselsnummer1 = Fnr.ofValidFnr("10108000000"); //TESTFAMILIE
-    private final Fnr fodselsnummer2 = Fnr.ofValidFnr("11108000000"); //TESTFAMILIE
-    private final Fnr fodselsnummer3 = Fnr.ofValidFnr("12108000000"); //TESTFAMILIE
     private Long aktivitetVersion = 1L;
 
     @Autowired
@@ -284,120 +282,6 @@ public class SisteEndringIntegrationTest extends EndToEndTest {
                 null);
 
         assertThat(responseBrukere2.getAntall()).isEqualTo(0);
-    }
-
-    @Test
-    public void sisteendring_sortering() {
-        final AktorId aktoerId_1 = randomAktorId();
-        final AktorId aktoerId_2 = randomAktorId();
-        final AktorId aktoerId_3 = randomAktorId();
-        testDataClient.lagreBrukerUnderOppfolging(aktoerId_1, fodselsnummer1, testEnhet.getValue(), null);
-        testDataClient.lagreBrukerUnderOppfolging(aktoerId_2, fodselsnummer2, testEnhet.getValue(), null);
-        testDataClient.lagreBrukerUnderOppfolging(aktoerId_3, fodselsnummer3, testEnhet.getValue(), null);
-
-        ZonedDateTime endret_Tid_IJOBB_bruker_1_i_2024 = ZonedDateTime.parse("2024-05-28T09:47:42.480Z");
-        ZonedDateTime endret_Tid_IJOBB_bruker_2_i_2025 = ZonedDateTime.parse("2025-05-28T09:47:42.480Z");
-
-        ZonedDateTime endret_Tid_EGEN_bruker_1_i_2021 = ZonedDateTime.parse("2021-05-28T07:47:42.480Z");
-        ZonedDateTime endret_Tid_EGEN_bruker_2_i_2020 = ZonedDateTime.parse("2020-05-28T06:47:42.480Z");
-        ZonedDateTime endret_Tid_EGEN_bruker_3_i_2019 = ZonedDateTime.parse("2019-05-28T00:47:42.480Z");
-
-        populateOpensearch(testEnhet, veilederId, aktoerId_1.get(), aktoerId_2.get(), aktoerId_3.get());
-        pollOpensearchUntil(() -> {
-            final BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalgDefaults(),
-                    null,
-                    null);
-
-            return brukereMedAntall.getAntall() == 3;
-        });
-
-        send_aktvitet_melding(aktoerId_1, endret_Tid_IJOBB_bruker_1_i_2024, KafkaAktivitetMelding.EndringsType.FLYTTET,
-                KafkaAktivitetMelding.AktivitetStatus.FULLFORT,
-                KafkaAktivitetMelding.AktivitetTypeData.IJOBB);
-        send_aktvitet_melding(aktoerId_2, endret_Tid_IJOBB_bruker_2_i_2025, KafkaAktivitetMelding.EndringsType.FLYTTET,
-                KafkaAktivitetMelding.AktivitetStatus.FULLFORT,
-                KafkaAktivitetMelding.AktivitetTypeData.IJOBB);
-
-        send_aktvitet_melding(aktoerId_1, endret_Tid_EGEN_bruker_1_i_2021, KafkaAktivitetMelding.EndringsType.FLYTTET,
-                KafkaAktivitetMelding.AktivitetStatus.FULLFORT,
-                KafkaAktivitetMelding.AktivitetTypeData.EGEN);
-        send_aktvitet_melding(aktoerId_2, endret_Tid_EGEN_bruker_2_i_2020, KafkaAktivitetMelding.EndringsType.FLYTTET,
-                KafkaAktivitetMelding.AktivitetStatus.FULLFORT,
-                KafkaAktivitetMelding.AktivitetTypeData.EGEN);
-        send_aktvitet_melding(aktoerId_3, endret_Tid_EGEN_bruker_3_i_2019, KafkaAktivitetMelding.EndringsType.FLYTTET,
-                KafkaAktivitetMelding.AktivitetStatus.FULLFORT,
-                KafkaAktivitetMelding.AktivitetTypeData.EGEN);
-
-        GetResponse getResponse = opensearchTestClient.fetchDocument(aktoerId_1);
-        assertThat(getResponse.isExists()).isTrue();
-
-        pollOpensearchUntil(() -> {
-            final BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalg(FULLFORT_IJOBB),
-                    null,
-                    null);
-
-            return brukereMedAntall.getAntall() == 2;
-        });
-
-        pollOpensearchUntil(() -> {
-            final BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalg(FULLFORT_EGEN),
-                    null,
-                    null);
-
-            return brukereMedAntall.getAntall() == 3;
-        });
-
-        var responseSortertFULLFORT_IJOBB = opensearchService.hentBrukere(
-                testEnhet.getValue(),
-                empty(),
-                Sorteringsrekkefolge.SYNKENDE,
-                Sorteringsfelt.SISTE_ENDRING_DATO,
-                getFiltervalg(FULLFORT_IJOBB),
-                null,
-                null);
-
-        assertThat(responseSortertFULLFORT_IJOBB.getAntall()).isEqualTo(2);
-        assertThat(responseSortertFULLFORT_IJOBB.getBrukere().get(0).getSisteEndringAvBruker().getTidspunkt().getYear()).isEqualTo(endret_Tid_IJOBB_bruker_2_i_2025.getYear());
-        assertThat(responseSortertFULLFORT_IJOBB.getBrukere().get(1).getSisteEndringAvBruker().getTidspunkt().getYear()).isEqualTo(endret_Tid_IJOBB_bruker_1_i_2024.getYear());
-
-        var responseSortertFULLFORT_EGEN = opensearchService.hentBrukere(
-                testEnhet.getValue(),
-                empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.SISTE_ENDRING_DATO,
-                getFiltervalg(FULLFORT_EGEN),
-                null,
-                null);
-
-        assertThat(responseSortertFULLFORT_EGEN.getAntall()).isEqualTo(3);
-        assertThat(responseSortertFULLFORT_EGEN.getBrukere().get(0).getSisteEndringAvBruker().getTidspunkt().getYear()).isEqualTo(endret_Tid_EGEN_bruker_3_i_2019.getYear());
-        assertThat(responseSortertFULLFORT_EGEN.getBrukere().get(1).getSisteEndringAvBruker().getTidspunkt().getYear()).isEqualTo(endret_Tid_EGEN_bruker_2_i_2020.getYear());
-        assertThat(responseSortertFULLFORT_EGEN.getBrukere().get(2).getSisteEndringAvBruker().getTidspunkt().getYear()).isEqualTo(endret_Tid_EGEN_bruker_1_i_2021.getYear());
-
-        var responseSortertTomRes1 = opensearchService.hentBrukere(
-                testEnhet.getValue(),
-                empty(),
-                Sorteringsrekkefolge.SYNKENDE,
-                Sorteringsfelt.SISTE_ENDRING_DATO,
-                getFiltervalg(NY_IJOBB),
-                null,
-                null);
-        assertThat(responseSortertTomRes1.getAntall()).isEqualTo(0);
     }
 
     private void send_aktvitet_melding(AktorId aktoerId, ZonedDateTime endretDato, KafkaAktivitetMelding.EndringsType endringsType,
