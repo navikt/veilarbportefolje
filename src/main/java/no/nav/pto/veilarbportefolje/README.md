@@ -16,13 +16,12 @@ Hver datakilde har typisk egen pakke med strukturen:
 
 ### Beskrivelse i servicen
 
-Alle servicer skal ha en kommentar over klassen som beskriver:
+Alle servicer skal ha en kommentar / readMe-fil som beskriver:
 
 - **Domenet:** hva dataene er, og hvilke brukere de gjelder.
 - **Data inn:** kilde (Kafka-topic, API, cron-jobb, oppfølging start), og om Kafka-meldingen bare er en trigger for
-  API-oppslag.
-- **Data ut:** hvor dataene lagres (tabell) og hvilke felt som oppdateres i OpenSearch.
-- **Når data slettes:** f.eks. når oppfølging avsluttes, når perioden er utløpt eller når bruker ikke lenger finnes i
+  API-oppslag. Hvor dataene lagres (tabell) og hvilke felt som oppdateres i OpenSearch.
+- **Data ut / sletting:** f.eks. når oppfølging avsluttes, kafka-stopp melding, når perioden er utløpt eller når bruker ikke lenger finnes i
   API-responsen.
 - **Annet nyttig:** forretningsregler (f.eks. hva som regnes som gjeldende), midlertidige løsninger, kjente
   begrensninger og hvilket team som eier datakilden.
