@@ -114,10 +114,12 @@ exceptions.
     - `rad_sist_endret` – timestamp som oppdateres hver gang man endrer noe i raden
     - `rad_opprettet` - timestamp på når raden først ble lagret
 - For rene kafka-domener er det også lurt å lagre kafka-metadata (nøkkel, partition, offset)
+- Legg til relevane indekser. Dette gjelder spesielt identer (der de ikke er primærnøkler) og andre ting man slår opp på.
+- Tabell- og kolonnenavn legges som konstanter i `database/PostgresTable.java`.
 - Sett alle verdier som er garanterte til "not null" så får vi bedre kontroll på dataene.
-- Som generelt prisnipp er det best å lagre data man får fra produsent mest mulig likt og prosessert. Det gjør sporing
+- Som generelt prisnipp er det best å lagre data man får fra produsent mest mulig likt og uprosessert. Det gjør sporing
   og verifisering av data lettere.
-- Tabell- og kolonnenavn legges som konstanter i `database/PostgresTable.java`:
+- Deploy av tabeller i dev - ta disse i egne runder så det ikke blir liggende flere migreringsskript samtidig. 
 
 ## 3. Skriving til OpenSearch
 
