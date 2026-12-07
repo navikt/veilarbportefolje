@@ -27,9 +27,16 @@ Endepunktene er dokumentert vha. Swagger/OpenAPI. Dokumentasjonen er tilgjengeli
 
 Kjør `mvn clean install`
 
+## Hvordan lage nye filtre
+
+Det er skrevet en egen [guide](src/main/java/no/nav/pto/veilarbportefolje/NYE_FILTER_GUIDE.md) på hvordan man lager nye
+filtre. Dette inkluderer alt fra inngang av data i løsningen, lagring i databaser og databasestruktur, sletting av data,
+skriving til opensearch, filter og sortering, frontendmodell, og håndtering av historiske identer.
+
 ## Opensearch
 
-OpenSearch er definert i nais.yaml-filene og administreres i [Nais-konsollen](https://console.nav.cloud.nais.io/team/obo/opensearch).
+OpenSearch er definert i nais.yaml-filene og administreres
+i [Nais-konsollen](https://console.nav.cloud.nais.io/team/obo/opensearch).
 
 Mere info om:
 https://aiven.io/opensearch
@@ -68,7 +75,6 @@ Det er spesielt viktig å oppdatere OpenSearch settings dersom det skal sorteres
    igjen (steg 3), siden endringer som kom inn mens jobben kjørte, før den feilet, kun blir skrivet til den nye
    indeksen.
 
-
 ## PostgreSQL GCP
 
 Innloggingsinformasjon til databasen:
@@ -84,7 +90,7 @@ Plugin kan lastes ned her: https://plugins.jetbrains.com/plugin/6317-lombok
 
 Opprett en issue i GitHub for eventuelle spørsmål.
 
-Er du ansatt i Nav kan du stille spørsmål på Slack i kanalen #produktområdet_arbeidsoppfølging.
+Er du ansatt i Nav kan du stille spørsmål på Slack i kanalen ##team-obo-arbeidsoppfølging.
 
 ## Kode generert av GitHub Copilot
 
