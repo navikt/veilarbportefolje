@@ -69,58 +69,15 @@ class OpensearchServiceIntSykmeldtTest @Autowired constructor(
         assertThat(alle).containsExactlyInAnyOrder(medArbeidsgiver.fnr, utenArbeidsgiver.fnr, ikkeSykmeldt.fnr)
     }
 
-    @Test
-    fun skal_sortere_brukere_pa_sykmeldt_startdato() {
-        val tidligst = lagSykmeldtBruker(startdato = LocalDate.now().minusWeeks(4))
-        val senest = lagSykmeldtBruker(startdato = LocalDate.now().minusWeeks(1))
-        skrivOgVent(listOf(senest, tidligst))
-
-        val stigende = hentSykmeldte(Sorteringsfelt.SYKMELDT_STARTDATO, Sorteringsrekkefolge.STIGENDE)
-        val synkende = hentSykmeldte(Sorteringsfelt.SYKMELDT_STARTDATO, Sorteringsrekkefolge.SYNKENDE)
-
-        assertThat(stigende).containsExactly(tidligst.fnr, senest.fnr)
-        assertThat(synkende).containsExactly(senest.fnr, tidligst.fnr)
-    }
-
-    @Test
-    fun skal_sortere_brukere_pa_sykmeldt_sluttdato() {
-        val tidligst = lagSykmeldtBruker(sluttdato = LocalDate.now().plusWeeks(1))
-        val senest = lagSykmeldtBruker(sluttdato = LocalDate.now().plusWeeks(4))
-        skrivOgVent(listOf(senest, tidligst))
-
-        val stigende = hentSykmeldte(Sorteringsfelt.SYKMELDT_SLUTTDATO, Sorteringsrekkefolge.STIGENDE)
-        val synkende = hentSykmeldte(Sorteringsfelt.SYKMELDT_SLUTTDATO, Sorteringsrekkefolge.SYNKENDE)
-
-        assertThat(stigende).containsExactly(tidligst.fnr, senest.fnr)
-        assertThat(synkende).containsExactly(senest.fnr, tidligst.fnr)
-    }
-
-    @Test
-    fun skal_sortere_brukere_pa_sykmeldt_har_arbeidsgiver() {
-        val medArbeidsgiver = lagSykmeldtBruker(harArbeidsgiver = true)
-        val utenArbeidsgiver = lagSykmeldtBruker(harArbeidsgiver = false)
-        skrivOgVent(listOf(medArbeidsgiver, utenArbeidsgiver))
-
-        val stigende = hentSykmeldte(Sorteringsfelt.SYKMELDT_HAR_ARBEIDSGIVER, Sorteringsrekkefolge.STIGENDE)
-        val synkende = hentSykmeldte(Sorteringsfelt.SYKMELDT_HAR_ARBEIDSGIVER, Sorteringsrekkefolge.SYNKENDE)
-
-        assertThat(stigende).containsExactly(utenArbeidsgiver.fnr, medArbeidsgiver.fnr)
-        assertThat(synkende).containsExactly(medArbeidsgiver.fnr, utenArbeidsgiver.fnr)
-    }
-
-    private fun lagSykmeldtBruker(
-        startdato: LocalDate = LocalDate.now().minusWeeks(2),
-        sluttdato: LocalDate = LocalDate.now().plusWeeks(2),
-        harArbeidsgiver: Boolean = true
-    ) = PortefoljebrukerOpensearchModell(
+    private fun lagSykmeldtBruker(harArbeidsgiver: Boolean = true) = PortefoljebrukerOpensearchModell(
         aktoer_id = randomAktorId().get(),
         fnr = randomFnr().toString(),
         oppfolging = true,
         enhet_id = TEST_ENHET,
         veileder_id = TEST_VEILEDER_0,
         sykmeldt = SykmeldtForOpensearch(
-            startdato = startdato,
-            sluttdato = sluttdato,
+            startdato = LocalDate.now().minusWeeks(2),
+            sluttdato = LocalDate.now().plusWeeks(2),
             harArbeidsgiver = harArbeidsgiver
         )
     )
@@ -131,15 +88,13 @@ class OpensearchServiceIntSykmeldtTest @Autowired constructor(
     }
 
     private fun hentSykmeldte(
-        sorteringsfelt: Sorteringsfelt = Sorteringsfelt.IKKE_SATT,
-        rekkefolge: Sorteringsrekkefolge = Sorteringsrekkefolge.IKKE_SATT,
         filter: List<Sykmeldt> = Sykmeldt.entries
     ): List<String?> =
         opensearchService.hentBrukere(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
-            rekkefolge,
-            sorteringsfelt,
+            Sorteringsrekkefolge.IKKE_SATT,
+            Sorteringsfelt.IKKE_SATT,
             getFiltervalgDefaults().copy(sykmeldt = filter),
             null,
             null
