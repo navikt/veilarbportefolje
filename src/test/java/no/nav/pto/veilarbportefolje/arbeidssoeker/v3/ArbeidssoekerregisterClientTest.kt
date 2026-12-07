@@ -1,13 +1,25 @@
 package no.nav.pto.veilarbportefolje.arbeidssoeker.v3
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo
 import com.github.tomakehurst.wiremock.junit5.WireMockTest
+import no.nav.common.rest.client.LogRequestInterceptor
 import no.nav.common.rest.client.RestClient
+import no.nav.pto.veilarbportefolje.auth.AuthService
+import no.nav.pto.veilarbportefolje.config.ClientConfig
+import no.nav.pto.veilarbportefolje.config.EnvironmentProperties
 import no.nav.pto.veilarbportefolje.util.TestUtil.readTestResourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.slf4j.LoggerFactory
 import java.time.ZonedDateTime
 import java.util.*
 
@@ -15,13 +27,35 @@ import java.util.*
 class ArbeidssoekerregisterClientTest {
 
     private val identitetsnummer = "23916795505"
+    private val requestLogger = LoggerFactory.getLogger(LogRequestInterceptor::class.java) as Logger
+    private val requestAppender = ListAppender<ILoggingEvent>()
+    private var previousLogLevel: Level? = null
 
-    private fun lagClient(wireMockRuntimeInfo: WireMockRuntimeInfo) = ArbeidssoekerregisterClient(
-        "http://localhost:" + wireMockRuntimeInfo.httpPort,
-        { "TOKEN" },
-        RestClient.baseClient(),
-        "veilarbportefolje"
-    )
+    @BeforeEach
+    fun captureRequestLogs() {
+        previousLogLevel = requestLogger.level
+        requestLogger.level = Level.DEBUG
+        requestAppender.start()
+        requestLogger.addAppender(requestAppender)
+    }
+
+    @AfterEach
+    fun restoreRequestLogs() {
+        requestLogger.detachAppender(requestAppender)
+        requestAppender.stop()
+        requestLogger.level = previousLogLevel
+    }
+
+    private fun lagClient(wireMockRuntimeInfo: WireMockRuntimeInfo): ArbeidssoekerregisterClient {
+        val authService = Mockito.mock(AuthService::class.java)
+        Mockito.`when`(authService.getM2MToken("testscope")).thenReturn("TOKEN")
+        val environmentProperties = EnvironmentProperties().apply {
+            oppslagArbeidssoekerregisteretUrl = "http://localhost:${wireMockRuntimeInfo.httpPort}"
+            oppslagArbeidssoekerregisteretScope = "testscope"
+        }
+
+        return ClientConfig().arbeidssokerregisterClient(authService, environmentProperties)
+    }
 
     @Test
     fun hentAggregertArbeidssokerPeriode_gir_forventet_respons_naar_bruker_har_aktiv_arbeidssoekerperiode(
@@ -121,6 +155,7 @@ class ArbeidssoekerregisterClientTest {
         )
 
         assertThat(response).isEqualTo(forventet)
+        assertThat(requestAppender.list.map { it.level }).containsExactly(Level.DEBUG)
     }
 
     @Test
@@ -133,6 +168,7 @@ class ArbeidssoekerregisterClientTest {
         val response = lagClient(wireMockRuntimeInfo).hentAggregertArbeidssokerPeriode(identitetsnummer)
 
         assertThat(response).isNull()
+        assertThat(requestAppender.list.map { it.level }).containsExactly(Level.INFO)
     }
 
     @Test
@@ -146,5 +182,25 @@ class ArbeidssoekerregisterClientTest {
 
         assertThatThrownBy { client.hentAggregertArbeidssokerPeriode(identitetsnummer) }
             .isInstanceOf(RuntimeException::class.java)
+        assertThat(requestAppender.list.map { it.level }).containsExactly(Level.WARN)
+    }
+
+    @Test
+    fun hentAggregertArbeidssokerPeriode_standardRestClient_logger_404_som_warn(wireMockRuntimeInfo: WireMockRuntimeInfo) {
+        WireMock.givenThat(
+            WireMock.post(WireMock.urlEqualTo("/api/v3/snapshot"))
+                .willReturn(WireMock.aResponse().withStatus(404))
+        )
+        val client = ArbeidssoekerregisterClient(
+            "http://localhost:${wireMockRuntimeInfo.httpPort}",
+            { "TOKEN" },
+            RestClient.baseClient(),
+            "veilarbportefolje"
+        )
+
+        val response = client.hentAggregertArbeidssokerPeriode(identitetsnummer)
+
+        assertThat(response).isNull()
+        assertThat(requestAppender.list.map { it.level }).containsExactly(Level.WARN)
     }
 }
