@@ -21,7 +21,8 @@ Alle servicer skal ha en kommentar / readMe-fil som beskriver:
 - **Domenet:** hva dataene er, og hvilke brukere de gjelder.
 - **Data inn:** kilde (Kafka-topic, API, cron-jobb, oppfølging start), og om Kafka-meldingen bare er en trigger for
   API-oppslag. Hvor dataene lagres (tabell) og hvilke felt som oppdateres i OpenSearch.
-- **Data ut / sletting:** f.eks. når oppfølging avsluttes, kafka-stopp melding, når perioden er utløpt eller når bruker ikke lenger finnes i
+- **Data ut / sletting:** f.eks. når oppfølging avsluttes, kafka-stopp melding, når perioden er utløpt eller når bruker
+  ikke lenger finnes i
   API-responsen.
 - **Annet nyttig:** forretningsregler (f.eks. hva som regnes som gjeldende), midlertidige løsninger, kjente
   begrensninger og hvilket team som eier datakilden.
@@ -114,12 +115,13 @@ exceptions.
     - `rad_sist_endret` – timestamp som oppdateres hver gang man endrer noe i raden
     - `rad_opprettet` - timestamp på når raden først ble lagret
 - For rene kafka-domener er det også lurt å lagre kafka-metadata (nøkkel, partition, offset)
-- Legg til relevane indekser. Dette gjelder spesielt identer (der de ikke er primærnøkler) og andre ting man slår opp på.
+- Legg til relevane indekser. Dette gjelder spesielt identer (der de ikke er primærnøkler) og andre ting man slår opp
+  på.
 - Tabell- og kolonnenavn legges som konstanter i `database/PostgresTable.java`.
 - Sett alle verdier som er garanterte til "not null" så får vi bedre kontroll på dataene.
 - Som generelt prisnipp er det best å lagre data man får fra produsent mest mulig likt og uprosessert. Det gjør sporing
   og verifisering av data lettere.
-- Deploy av tabeller i dev - ta disse i egne runder så det ikke blir liggende flere migreringsskript samtidig. 
+- Deploy av tabeller i dev - ta disse i egne runder så det ikke blir liggende flere migreringsskript samtidig.
 
 ## 3. Skriving til OpenSearch
 
@@ -135,7 +137,8 @@ Det finnes to skriveveier som **begge** må implementeres:
 - `postgres/PostgresOpensearchMapperV2.kt` for annet
 
 Disse henter data for alle brukere i bolken i ett oppslag, og velger riktig rad per bruker med
-`velgDataForPrioritertIdent` (se [seksjon 4](#4-håndtering-av-historiske-identer---fnr)). Her legges også til logikk på om
+`velgDataForPrioritertIdent` (se [seksjon 4](#4-håndtering-av-historiske-identer---fnr)). Her legges også til logikk på
+om
 dataene fortsatt er
 gjeldende (f.eks. at sluttdato ikke er passert) og på hva som skal skrives.
 
@@ -160,24 +163,8 @@ Har filteret flere felter som hører sammen, lag en egen nullable klasse i stede
    val UNGDOMSPROGRAM = PortefoljebrukerOpensearchModell::ungdomsprogram.name
    val UNGDOMSPROGRAM_FRA_OG_MED = UngdomsprogramForOpensearch::fraOgMed.name
    ```
-
-4. Legg til mapping i `src/main/resources/opensearch_settings.json` under `properties` for data som skal brukes til
-   filtrering og sortering:
-
-   ```json
-   "ungdomsprogram": {
-     "properties": {
-       "fraOgMed": { "type": "date" },
-       "harForlengetPeriode": { "type": "boolean" }
-     }
-   }
-   ```
-
-5. Referer til underfelt med punktum: `"$SYKMELDT.$SYKMELDT_HAR_ARBEIDSGIVER"`.
-6. Hele objektet kan slettes med `nullField(...)`, og «har data» kan sjekkes med `existsQuery(UNGDOMSPROGRAM)`.
-
-Endringer i `opensearch_settings.json` krever ny indeksering med nytt alias. Se fremgangsmåten
-i [rot-README](../../../../../../../README.md#opensearch).
+4. Referer til underfelt med punktum: `"$SYKMELDT.$SYKMELDT_HAR_ARBEIDSGIVER"`.
+5. Hele objektet kan slettes med `nullField(...)`, og «har data» kan sjekkes med `existsQuery(UNGDOMSPROGRAM)`.
 
 ### 3.4 Filtrering
 
@@ -186,11 +173,65 @@ i [rot-README](../../../../../../../README.md#opensearch).
 3. Legg til feltet i `lagredefilter/minefilter/AktiveFiltervalg.kt` (både dataklassen og mappingen begge veier), slik
    at filteret kan lagres i «Mine filter».
 4. Bygg spørringen i `OpensearchFilterQueryBuilder.leggTilManuelleFilter`.
+5. Legg til mapping for feltene som filtreres på, se [3.6](#36-oppdater-opensearch_settingsjson).
 
 ### 3.5 Sortering
 
 1. Legg til verdi i `domene/Sorteringsfelt.java`.
 2. Implementer i `OpensearchSortQueryBuilder.kt`.
+3. Legg til mapping for feltene som sorteres på, se [3.6](#36-oppdater-opensearch_settingsjson).
+
+### 3.6 Oppdater opensearch_settings.json
+
+`src/main/resources/opensearch_settings.json` definerer indeksen: `settings` (shards, replicas, analyzers) og
+`mappings` (felt og typer).
+
+#### Hvilke felt trenger mapping
+
+Alle felt som brukes til **filtrering eller sortering** skal ha mapping under `mappings.properties`. Felt som kun vises
+i frontend trenger det ikke.
+
+Uten mapping gjetter OpenSearch typen. Strenger blir da `text`, som ikke kan sorteres på og gir feil treff med
+`term`-filter, og datoer kan bli lagret som tekst. Koden vår bruker ikke `.keyword`-underfelt, så feltet må ha riktig
+type direkte.
+
+| Bruk                             | Type                |
+|----------------------------------|---------------------|
+| Kodeverdier, enum, id            | `keyword`           |
+| Datoer (range-filter, sortering) | `date`              |
+| Ja/nei                           | `boolean`           |
+| Tall                             | `integer` / `long`  |
+| Fritekstsøk (navn, fnr)          | `text` med analyzer |
+
+Nøstede objekter (se [3.3](#33-nøstede-objekter)) får egne `properties`:
+
+```json
+"ungdomsprogram": {
+"properties": {
+"fraOgMed": {"type": "date"},
+"harForlengetPeriode": {"type": "boolean"}
+}
+}
+```
+
+#### Ny indeks
+
+En eksisterende indeks kan ikke oppdateres med ny mapping, så ved endringer i filen må det lages en ny indeks som fylles
+med data før den erstatter den gamle.
+
+#### Automatisk opprettelse av ny indeks ved endringer i opensearch_settings-fil
+
+Hver indeks får en SHA-256-hash av `opensearch_settings.json` lagret i `mappings._meta.settings_hash`.
+`OpensearchReindekseringScheduler` sjekker hver kveld kl. 20:00 (Europe/Oslo) om hashen på gjeldende indeks avviker fra
+filen i deployet versjon. Hvis den gjør det, kjøres "Hovedindeksering: Nytt alias" automatisk. Normalt er det derfor nok
+å deploye endringen.
+
+#### Manuell start av ny indeks
+
+Brukes dersom ny indeks allikevel må trigges manuelt. Dette kan startes fra poao-admin, under fanen "Veilarbportefolje".
+Kjør "Hovedindeksering: Nytt alias" og følg med i loggene med referansen fra responsen. Når den er ferdig, tas ny
+indeks i bruk og den gamle slettes. Feiler jobben, slettes ny indeks og den gamle brukes videre. Kjør da en vanlig
+"Hovedindeksering" for å få med endringer som kom underveis.
 
 ---
 
@@ -326,7 +367,7 @@ Her får vi lande litt hvordan vi ønsker å gjøre det framover.
 
 - [ ] Valgt variant (kun Kafka, kun API, Kafka som trigger + API, Kafka med data + API)
 - [ ] Tatt stilling til oppfølgingssjekk før lagring
-- [ ] API: klient med config 
+- [ ] API: klient med config
 - [ ] API uten Kafka: cron-jobb med leader election og feilhåndtering
 - [ ] Kafka: eierskap/tilgang i `.nais/kafka`, topic i `KafkaConfigCommon.Topic`, `TopicConfig` og consumer-service
 - [ ] Koblinger i `OppfolgingStartetService`, `OppfolgingAvsluttetService` og ev. batchjobb i `AdminController`
@@ -347,7 +388,7 @@ Her får vi lande litt hvordan vi ønsker å gjøre det framover.
 - [ ] Filterenum + `Filtervalg` (`har<X>Filter`, `harAktiveFilter`) + `AktiveFiltervalg` +
   `OpensearchFilterQueryBuilder`
 - [ ] Ev. `Sorteringsfelt` + `OpensearchSortQueryBuilder`
-- [ ] Ny indeks med nytt alias dersom `opensearch_settings.json` er endret
+- [ ] Ny indeks dersom `opensearch_settings.json` er endret (lages automatisk kl. 20:00 etter deploy, se 3.6)
 
 **4. Historiske identer**
 

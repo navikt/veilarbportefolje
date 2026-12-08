@@ -1,7 +1,9 @@
 package no.nav.pto.veilarbportefolje.opensearch;
 
+import tools.jackson.databind.node.ObjectNode;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import no.nav.common.json.JsonUtils;
 import no.nav.common.rest.client.RestUtils;
 import no.nav.common.types.identer.AktorId;
 import no.nav.pto.veilarbportefolje.opensearch.domene.OpensearchClientConfig;
@@ -16,6 +18,8 @@ import org.opensearch.client.RequestOptions;
 import org.opensearch.client.RestHighLevelClient;
 import org.opensearch.client.indices.CreateIndexRequest;
 import org.opensearch.client.indices.CreateIndexResponse;
+import org.opensearch.client.indices.GetMappingsRequest;
+import org.opensearch.client.indices.GetMappingsResponse;
 import org.opensearch.common.xcontent.XContentType;
 import org.opensearch.index.query.BoolQueryBuilder;
 import org.opensearch.index.query.QueryBuilders;
@@ -25,8 +29,11 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -41,6 +48,8 @@ import static org.opensearch.action.admin.indices.alias.IndicesAliasesRequest.Al
 @Slf4j
 @Service
 public class OpensearchAdminService {
+    private static final String SETTINGS_HASH_FELT = "settings_hash";
+
     private final RestHighLevelClient restHighLevelClient;
     private final OpensearchClientConfig openSearchClientConfig;
     private final OkHttpClient httpClient;
@@ -60,13 +69,14 @@ public class OpensearchAdminService {
 
     @SneakyThrows
     public String opprettNyIndeks(String indeksNavn) {
-        String json = Optional.ofNullable(getClass()
-                        .getResourceAsStream("/opensearch_settings.json"))
-                .map(this::readJsonFromFileStream)
-                .orElseThrow();
+        String sourceJson = lesSettingsFil();
+        ObjectNode source = (ObjectNode) JsonUtils.getMapper().readTree(sourceJson);
+        ((ObjectNode) source.get("mappings"))
+                .putObject("_meta")
+                .put(SETTINGS_HASH_FELT, beregnSettingsHash(sourceJson));
 
         CreateIndexRequest request = new CreateIndexRequest(indeksNavn)
-                .source(json, XContentType.JSON);
+                .source(JsonUtils.getMapper().writeValueAsString(source), XContentType.JSON);
         CreateIndexResponse response = restHighLevelClient.indices().create(request, RequestOptions.DEFAULT);
 
         if (!response.isAcknowledged()) {
@@ -74,6 +84,35 @@ public class OpensearchAdminService {
             throw new RuntimeException();
         }
         return indeksNavn;
+    }
+
+    public String hentGjeldendeSettingsHash() {
+        return beregnSettingsHash(lesSettingsFil());
+    }
+
+    @SneakyThrows
+    public Optional<String> hentSettingsHashForIndeks(String indeksNavn) {
+        GetMappingsResponse response = restHighLevelClient.indices()
+                .getMapping(new GetMappingsRequest().indices(indeksNavn), RequestOptions.DEFAULT);
+
+        return Optional.ofNullable(response.mappings().get(indeksNavn))
+                .map(mapping -> mapping.getSourceAsMap().get("_meta"))
+                .filter(Map.class::isInstance)
+                .map(meta -> ((Map<?, ?>) meta).get(SETTINGS_HASH_FELT))
+                .map(Object::toString);
+    }
+
+    private String lesSettingsFil() {
+        return Optional.ofNullable(getClass()
+                        .getResourceAsStream("/opensearch_settings.json"))
+                .map(this::readJsonFromFileStream)
+                .orElseThrow();
+    }
+
+    @SneakyThrows
+    private static String beregnSettingsHash(String sourceJson) {
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(sourceJson.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(hash);
     }
 
     private static String createIndexName() {
