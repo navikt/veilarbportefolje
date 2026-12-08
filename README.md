@@ -47,7 +47,7 @@ Settings for index er definert i filen:
 src/main/resources/opensearch_settings.json
 ```
 
-Endringer i denne filen krever ny indeks. Det skjer automatisk kl. 20:00 etter deploy. Se
+Endringer i denne filen krever ny indeks. Det skjer automatisk i nattlig hovedindeksering etter deploy. Se
 [NYE_FILTER_GUIDE.md](src/main/java/no/nav/pto/veilarbportefolje/NYE_FILTER_GUIDE.md#36-oppdater-opensearch_settingsjson)
 for detaljer og manuell start av ny indeks.
 

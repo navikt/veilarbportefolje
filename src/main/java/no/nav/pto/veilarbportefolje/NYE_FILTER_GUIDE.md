@@ -221,13 +221,15 @@ med data før den erstatter den gamle.
 
 #### Automatisk opprettelse av ny indeks ved endringer i opensearch_settings-fil
 
-Hver indeks får en SHA-256-hash av `opensearch_settings.json` lagret i `mappings._meta.settings_hash`.
-`OpensearchReindekseringScheduler` sjekker hver kveld kl. 20:00 (Europe/Oslo) om hashen på gjeldende indeks avviker fra
-filen i deployet versjon. Hvis den gjør det, kjøres "Hovedindeksering: Nytt alias" automatisk. Normalt er det derfor nok
-å deploye endringen.
+Hver indeks får en SHA-256-hash av `opensearch_settings.json` lagret i `mappings._meta.settings_hash`. Den nattlige
+hovedindekseringen (`HovedIndekserer.hovedIndeksering`, kl. 02:15) sjekker om hashen på gjeldende indeks avviker fra
+filen i deployet versjon. Hvis den gjør det, indekseres alle brukere på en ny indeks som alias flyttes til
+("Hovedindeksering: Nytt alias"). Ellers oppdateres brukerne i gjeldende indeks som vanlig. Normalt er det derfor nok
+å deploye endringen; ny mapping er i bruk morgenen etter.
 
-Feiler jobben, økes metrikken `veilarbportefolje_opensearch_ny_indeks_feilet_total`, og alerten «Automatisk opprettelse
-av ny OpenSearch-indeks feilet» (`.nais/alerts/alerts-config-prod.yaml`) går i prod. Start da ny indeks manuelt.
+Feiler indekseringen på ny indeks, prøver jobben på nytt hvert 10. minutt (opptil 5 ganger), og metrikken
+`veilarbportefolje_opensearch_ny_indeks_feilet_total` økes. Alerten «Automatisk opprettelse av ny OpenSearch-indeks
+feilet» (`.nais/alerts/alerts-config-prod.yaml`) går da i prod.
 
 #### Manuell start av ny indeks
 
@@ -391,7 +393,7 @@ Her får vi lande litt hvordan vi ønsker å gjøre det framover.
 - [ ] Filterenum + `Filtervalg` (`har<X>Filter`, `harAktiveFilter`) + `AktiveFiltervalg` +
   `OpensearchFilterQueryBuilder`
 - [ ] Ev. `Sorteringsfelt` + `OpensearchSortQueryBuilder`
-- [ ] Ny indeks dersom `opensearch_settings.json` er endret (lages automatisk kl. 20:00 etter deploy, se 3.6)
+- [ ] Ny indeks dersom `opensearch_settings.json` er endret (lages automatisk av nattlig hovedindeksering, se 3.6)
 
 **4. Historiske identer**
 
