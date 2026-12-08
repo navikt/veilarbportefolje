@@ -77,3 +77,13 @@ spec:
           labels:
             namespace: obo
             severity: critical
+
+        - alert: Automatisk opprettelse av ny OpenSearch-indeks feilet
+          expr: sum(increase(veilarbportefolje_opensearch_ny_indeks_feilet_total{app="veilarbportefolje"}[12h])) > 0
+          annotations:
+            summary: "Den automatiske jobben som lager ny OpenSearch-indeks etter endringer i opensearch_settings.json feilet."
+            consequence: "Gammel indeks er fortsatt i bruk, så nye felt/mappinger virker ikke. Endringer som kom inn mens jobben kjørte kan mangle i Oversikten."
+            action: "Sjekk logger for OpensearchReindekseringScheduler. Kjør en vanlig \"Hovedindeksering\" i poao-admin, og deretter \"Hovedindeksering: Nytt alias\" (se NYE_FILTER_GUIDE.md, 3.6)."
+          labels:
+            namespace: obo
+            severity: critical

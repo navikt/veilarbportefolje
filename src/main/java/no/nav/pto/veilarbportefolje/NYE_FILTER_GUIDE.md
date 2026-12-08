@@ -226,6 +226,9 @@ Hver indeks får en SHA-256-hash av `opensearch_settings.json` lagret i `mapping
 filen i deployet versjon. Hvis den gjør det, kjøres "Hovedindeksering: Nytt alias" automatisk. Normalt er det derfor nok
 å deploye endringen.
 
+Feiler jobben, økes metrikken `veilarbportefolje_opensearch_ny_indeks_feilet_total`, og alerten «Automatisk opprettelse
+av ny OpenSearch-indeks feilet» (`.nais/alerts/alerts-config-prod.yaml`) går i prod. Start da ny indeks manuelt.
+
 #### Manuell start av ny indeks
 
 Brukes dersom ny indeks allikevel må trigges manuelt. Dette kan startes fra poao-admin, under fanen "Veilarbportefolje".
