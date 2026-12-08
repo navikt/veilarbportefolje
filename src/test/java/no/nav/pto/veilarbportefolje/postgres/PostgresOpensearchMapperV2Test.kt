@@ -2,13 +2,13 @@ package no.nav.pto.veilarbportefolje.postgres
 
 import no.nav.common.types.identer.Fnr
 import no.nav.common.types.identer.NorskIdent
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.*
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.ArbeidssoekerregisterRepository
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.AggregertPeriodeEntity
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.Profileringsresultat
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.Utdanning
 import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest
-import no.nav.pto.veilarbportefolje.database.PostgresTable.ARBEIDSSOEKERREGISTER_DATA
-import no.nav.pto.veilarbportefolje.database.PostgresTable.HENDELSE
-import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_ARBEIDSSOEKER_PERIODE
+import no.nav.pto.veilarbportefolje.cv.CVRepositoryV2
+import no.nav.pto.veilarbportefolje.database.PostgresTable.*
 import no.nav.pto.veilarbportefolje.hendelsesfilter.HendelseRepository
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
 import no.nav.pto.veilarbportefolje.hendelsesfilter.genererRandomHendelse
@@ -18,6 +18,10 @@ import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent.Gruppe
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.dto.OppfolgingstilfelleDTO
+import no.nav.pto.veilarbportefolje.tiltakshendelse.TiltakshendelseRepository
+import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Avsender
+import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakstype
+import no.nav.pto.veilarbportefolje.tiltakshendelse.dto.input.KafkaTiltakshendelse
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import org.assertj.core.api.Assertions.assertThat
@@ -43,10 +47,9 @@ class PostgresOpensearchMapperV2Test(
     @param:Autowired val hendelseRepository: HendelseRepository,
     @param:Autowired val jdbcTemplate: JdbcTemplate,
     @param:Autowired val sykmeldtRepository: SykmeldtRepository,
-    @param:Autowired val sisteArbeidssoekerPeriodeRepository: SisteArbeidssoekerPeriodeRepository,
-    @param:Autowired val opplysningerOmArbeidssoekerRepository: OpplysningerOmArbeidssoekerRepository,
-    @param:Autowired val profileringRepository: ProfileringRepository,
     @param:Autowired val arbeidssoekerregisterRepository: ArbeidssoekerregisterRepository,
+    @param:Autowired val cvRepositoryV2: CVRepositoryV2,
+    @param:Autowired val tiltakshendelseRepository: TiltakshendelseRepository,
 ) {
 
     @BeforeEach
@@ -55,9 +58,10 @@ class PostgresOpensearchMapperV2Test(
         jdbcTemplate.update("TRUNCATE TABLE fargekategori")
         jdbcTemplate.update("TRUNCATE TABLE bruker_identer")
         jdbcTemplate.update("TRUNCATE TABLE nom_skjerming")
+        jdbcTemplate.update("TRUNCATE TABLE ${BRUKER_REGISTRERT_CV.TABLE_NAME}")
         jdbcTemplate.update("TRUNCATE TABLE ${HENDELSE.TABLE_NAME}")
-        jdbcTemplate.update("TRUNCATE TABLE ${SISTE_ARBEIDSSOEKER_PERIODE.TABLE_NAME} CASCADE")
         jdbcTemplate.update("TRUNCATE TABLE ${ARBEIDSSOEKERREGISTER_DATA.TABLE_NAME}")
+        jdbcTemplate.update("TRUNCATE TABLE tiltakshendelse")
     }
 
     @Test
@@ -196,38 +200,6 @@ class PostgresOpensearchMapperV2Test(
         assertThat(brukerMedUtloptPeriode.sykmeldt).isNull()
     }
 
-
-    @Test
-    fun `flettInnArbeidssoekerData skal finne data lagret på historisk fnr`() {
-        val fnr = randomFnr().get()
-        val historiskFnr = randomFnr().get()
-        val periodeId = UUID.randomUUID()
-        lagreIdenter(fnr, historisk = listOf(historiskFnr))
-        sisteArbeidssoekerPeriodeRepository.insertSisteArbeidssoekerPeriode(
-            ArbeidssoekerPeriodeEntity(
-                periodeId,
-                historiskFnr
-            )
-        )
-        opplysningerOmArbeidssoekerRepository.insertOpplysningerOmArbeidssoekerOgJobbsituasjon(
-            genererRandomOpplysningerOmArbeidssoekerEntity(periodeId, UUID.randomUUID())
-        )
-        profileringRepository.insertProfilering(
-            ProfileringEntity(
-                periodeId,
-                Profileringsresultat.OPPGITT_HINDRINGER.name,
-                Timestamp.valueOf(LocalDateTime.now())
-            )
-        )
-
-        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
-        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
-
-        assertThat(bruker.utdanning).isNotNull()
-        assertThat(bruker.brukers_situasjoner).isNotEmpty()
-        assertThat(bruker.profilering_resultat).isEqualTo(Profileringsresultat.OPPGITT_HINDRINGER)
-    }
-
     @Test
     fun `flettInnArbeidssoekerregisteret skal finne data lagret på historisk fnr`() {
         val fnr = randomFnr().get()
@@ -265,7 +237,13 @@ class PostgresOpensearchMapperV2Test(
         assertThat(arbeidssoekerregisteret.periodeAvsluttetDato).isNull()
         assertThat(arbeidssoekerregisteret.opplysninger?.brukersSituasjoner).containsExactly("ER_PERMITTERT")
         assertThat(arbeidssoekerregisteret.opplysninger?.utdanning).isEqualTo(Utdanning.VIDEREGAENDE_GRUNNUTDANNING)
-        assertThat(arbeidssoekerregisteret.opplysninger?.opplysningerSistSendtInnDato).isEqualTo(LocalDate.of(2024, 4, 24))
+        assertThat(arbeidssoekerregisteret.opplysninger?.opplysningerSistSendtInnDato).isEqualTo(
+            LocalDate.of(
+                2024,
+                4,
+                24
+            )
+        )
         assertThat(arbeidssoekerregisteret.profilering?.profileringsResultat).isEqualTo(Profileringsresultat.OPPGITT_HINDRINGER)
     }
 
@@ -293,6 +271,71 @@ class PostgresOpensearchMapperV2Test(
 
         assertThat(bruker.egen_ansatt).isTrue()
         assertThat(bruker.skjermet_til).isEqualTo(skjermetTil)
+    }
+
+    @Test
+    fun `flettInnCv skal finne cv lagret på historisk fnr`() {
+        val fnr = randomFnr().get()
+        val historiskFnr = randomFnr().get()
+        lagreIdenter(fnr, historisk = listOf(historiskFnr))
+        cvRepositoryV2.upsertCvRegistrert(Fnr.of(historiskFnr), null, true)
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.cv_eksistere).isTrue()
+    }
+
+    @Test
+    fun `flettInnCv skal sette false når bruker ikke har cv`() {
+        val fnr_cv_false = randomFnr().get()
+        val fnr_ikke_cv_i_tabellen = randomFnr().get()
+        lagreIdenter(fnr_cv_false)
+        lagreIdenter(fnr_ikke_cv_i_tabellen)
+        cvRepositoryV2.upsertCvRegistrert(Fnr.of(fnr_cv_false), null, false)
+
+        val brukere = listOf(
+            PortefoljebrukerOpensearchModell(fnr = fnr_cv_false),
+            PortefoljebrukerOpensearchModell(fnr = fnr_ikke_cv_i_tabellen)
+        )
+        postgresOpensearchMapperV2.flettInnData(brukere)
+
+        assertThat(brukere[0].cv_eksistere).isFalse()
+        assertThat(brukere[1].cv_eksistere).isFalse()
+    }
+
+    @Test
+    fun `flettInnEldsteTiltakshendelse skal velge eldste tiltakshendelse på tvers av aktive og historiske fnr`() {
+        val fnr = randomFnr().get()
+        val historiskFnr = randomFnr().get()
+        val idPaHistoriskFnr = UUID.randomUUID()
+        lagreIdenter(fnr, historisk = listOf(historiskFnr))
+        lagreTiltakshendelse(idPaHistoriskFnr, historiskFnr, LocalDateTime.now().minusDays(1))
+        lagreTiltakshendelse(UUID.randomUUID(), fnr, LocalDateTime.now())
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.tiltakshendelse?.id()).isEqualTo(idPaHistoriskFnr)
+    }
+
+    @Test
+    fun `flettInnEldsteTiltakshendelse skal sette null når bruker ikke har tiltakshendelser`() {
+        val fnr = randomFnr().get()
+        lagreIdenter(fnr)
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.tiltakshendelse).isNull()
+    }
+
+    private fun lagreTiltakshendelse(id: UUID, fnr: String, opprettet: LocalDateTime) {
+        tiltakshendelseRepository.upsertTiltakshendelseOgSjekkOmDenErEldst(
+            KafkaTiltakshendelse(
+                id, true, opprettet, "tekst", "http.cat/200", Tiltakstype.ARBFORB, Fnr.of(fnr), Avsender.KOMET
+            )
+        )
     }
 
     private fun lagreSkjerming(

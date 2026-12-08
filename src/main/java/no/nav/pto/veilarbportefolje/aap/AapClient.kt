@@ -1,6 +1,7 @@
 package no.nav.pto.veilarbportefolje.aap
 
-import no.nav.common.rest.client.RestClient.baseClient
+import no.nav.common.rest.client.LogRequestInterceptor
+import no.nav.common.rest.client.RestClient.baseClientBuilder
 import no.nav.common.rest.client.RestUtils
 import no.nav.common.utils.UrlUtils
 import no.nav.pto.veilarbportefolje.aap.dto.AapVedtakRequest
@@ -11,11 +12,14 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import java.util.Map
 import java.util.function.Supplier
 
 class AapClient(private val baseUrl: String, private val machineToMachineTokenSupplier: Supplier<String>) {
     private val logger: Logger = LoggerFactory.getLogger(AapClient::class.java)
-    private val client: OkHttpClient = baseClient()
+    private val client: OkHttpClient = baseClientBuilder(
+        LogRequestInterceptor(Map.of(HttpStatus.NOT_FOUND.value(), LogRequestInterceptor.LogLevel.INFO))
+    ).build()
 
     fun hentAapVedtak(personnr: String, fom: String, tom: String): AapVedtakResponseDto? {
         val requestBody = AapVedtakRequest(personnr, fom, tom)

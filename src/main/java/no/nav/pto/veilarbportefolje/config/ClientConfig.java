@@ -6,10 +6,10 @@ import no.nav.common.client.aktoroppslag.CachedAktorOppslagClient;
 import no.nav.common.client.aktoroppslag.PdlAktorOppslagClient;
 import no.nav.common.client.pdl.PdlClient;
 import no.nav.common.client.pdl.PdlClientImpl;
+import no.nav.common.rest.client.LogRequestInterceptor;
 import no.nav.common.rest.client.RestClient;
 import no.nav.common.token_client.client.AzureAdMachineToMachineTokenClient;
 import no.nav.pto.veilarbportefolje.aap.AapClient;
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.OppslagArbeidssoekerregisteretClient;
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.ArbeidssoekerregisterClient;
 import no.nav.pto.veilarbportefolje.auth.AuthService;
 import no.nav.pto.veilarbportefolje.auth.PoaoTilgangWrapper;
@@ -25,8 +25,10 @@ import no.nav.pto.veilarbportefolje.ungdomsprogram.UngdomsprogramClient;
 import no.nav.pto.veilarbportefolje.vedtakstotte.VedtaksstotteClient;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 
 import java.net.http.HttpClient;
+import java.util.Map;
 import java.util.function.Supplier;
 
 @Configuration
@@ -171,21 +173,6 @@ public class ClientConfig {
     }
 
     @Bean
-    public OppslagArbeidssoekerregisteretClient oppslagArbeidssoekerregisteretClient(
-            AuthService authService,
-            EnvironmentProperties environmentProperties
-    ) {
-        Supplier<String> tokenSupplier = () -> authService.getM2MToken(environmentProperties.getOppslagArbeidssoekerregisteretScope());
-
-        return new OppslagArbeidssoekerregisteretClient(
-                environmentProperties.getOppslagArbeidssoekerregisteretUrl(),
-                tokenSupplier,
-                RestClient.baseClient(),
-                APPLICATION_NAME
-        );
-    }
-
-    @Bean
     public ArbeidssoekerregisterClient arbeidssokerregisterClient(
             AuthService authService,
             EnvironmentProperties environmentProperties
@@ -195,7 +182,10 @@ public class ClientConfig {
         return new ArbeidssoekerregisterClient(
                 environmentProperties.getOppslagArbeidssoekerregisteretUrl(),
                 tokenSupplier,
-                RestClient.baseClient(),
+                RestClient.baseClientBuilder(
+                                new LogRequestInterceptor(Map.of(HttpStatus.NOT_FOUND.value(), LogRequestInterceptor.LogLevel.INFO))
+                        )
+                        .build(),
                 APPLICATION_NAME
         );
     }

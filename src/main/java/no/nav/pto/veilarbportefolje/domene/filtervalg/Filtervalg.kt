@@ -1,6 +1,6 @@
 package no.nav.pto.veilarbportefolje.domene.filtervalg
 
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.JobbSituasjonBeskrivelse
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.JobbSituasjonBeskrivelse
 import no.nav.pto.veilarbportefolje.domene.Kjonn
 import no.nav.pto.veilarbportefolje.domene.ManuellBrukerStatus
 import no.nav.pto.veilarbportefolje.vedtakstotte.Hovedmal
@@ -11,10 +11,9 @@ data class Filtervalg(
     val alder: List<String>,
     val kjonn: Kjonn?,
     val fodselsdagIMnd: List<String>,
-    val formidlingsgruppe: List<Formidlingsgruppe>,
     val veiledere: List<String>,
-    val aktiviteter: Map<String, AktivitetFiltervalg>,
-    val aktiviteterForenklet: List<String>,
+    val aktiviteter: Map<AktivitetFilterverdier, AktivitetAvansertFilterverdier>,
+    val aktiviteterForenklet: List<AktivitetFilterverdier>,
     val tiltakstyper: List<String>,
     val manuellBrukerStatus: List<ManuellBrukerStatus>,
     val navnEllerFnrQuery: String,
@@ -57,7 +56,6 @@ data class Filtervalg(
                 alder.isNotEmpty() ||
                 harKjonnfilter() ||
                 fodselsdagIMnd.isNotEmpty() ||
-                formidlingsgruppe.isNotEmpty() ||
                 veiledere.isNotEmpty() ||
                 aktiviteter.isNotEmpty() ||
                 tiltakstyper.isNotEmpty() ||
@@ -155,7 +153,7 @@ data class Filtervalg(
 
     fun harAktiviteterAvansert(): Boolean =
         aktiviteter.values.any {
-            it == AktivitetFiltervalg.JA || it == AktivitetFiltervalg.NEI
+            it == AktivitetAvansertFilterverdier.JA || it == AktivitetAvansertFilterverdier.NEI
         }
 
     fun harAktiviteterForenklet(): Boolean =

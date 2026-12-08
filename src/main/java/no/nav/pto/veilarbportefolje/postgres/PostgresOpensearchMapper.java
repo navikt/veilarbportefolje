@@ -17,12 +17,9 @@ import no.nav.pto.veilarbportefolje.persononinfo.barnUnder18Aar.BarnUnder18AarSe
 import no.nav.pto.veilarbportefolje.postgres.utils.AktivitetEntity;
 import no.nav.pto.veilarbportefolje.postgres.utils.AvtaltAktivitetEntity;
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringService;
-import no.nav.pto.veilarbportefolje.tiltakshendelse.TiltakshendelseRepository;
-import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakshendelse;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -40,7 +37,6 @@ public class PostgresOpensearchMapper {
     private final KodeverkService kodeverkService;
 
     private final BarnUnder18AarService barnUnder18AarService;
-    private final TiltakshendelseRepository tiltakshendelseRepository;
     private final Gjeldende14aVedtakService gjeldende14aVedtakService;
 
     public void flettInnAktivitetsData(List<PortefoljebrukerOpensearchModell> brukerOpensearchModellList) {
@@ -145,7 +141,6 @@ public class PostgresOpensearchMapper {
                 statsborgerskap.getGyldigTil());
     }
 
-
     public void flettInnBarnUnder18Aar(List<PortefoljebrukerOpensearchModell> brukerOpensearchModellList) {
         List<Fnr> brukereFnr = brukerOpensearchModellList.stream().map(bruker -> Fnr.of(bruker.getFnr())).toList();
         Map<Fnr, List<BarnUnder18AarData>> barnUnder18AarMap = barnUnder18AarService.hentBarnUnder18Aar(brukereFnr);
@@ -155,28 +150,6 @@ public class PostgresOpensearchMapper {
                 bruker.setBarn_under_18_aar(barnUnder18AarMap.get(brukerFnr));
             }
         });
-    }
-
-    public void flettInnTiltakshendelser(List<PortefoljebrukerOpensearchModell> brukerOpensearchModellList) {
-        AtomicInteger brukereUtenTiltakshendelse = new AtomicInteger();
-        AtomicInteger brukereMedTiltakshendelse = new AtomicInteger();
-
-        brukerOpensearchModellList.forEach(bruker -> {
-            try {
-                Tiltakshendelse eldsteTiltakshendelsePaBruker = tiltakshendelseRepository.hentEldsteTiltakshendelse(Fnr.of(bruker.getFnr()));
-
-                if (eldsteTiltakshendelsePaBruker == null) {
-                    brukereUtenTiltakshendelse.getAndIncrement();
-                } else {
-                    brukereMedTiltakshendelse.getAndIncrement();
-                }
-
-                bruker.setTiltakshendelse(eldsteTiltakshendelsePaBruker);
-            } catch (Error e) {
-                log.error("Indeksering – Feil utløst ved henting av eldste tiltakshendelse på bruker.");
-            }
-        });
-        log.info("Indeksering – Brukere med tiltakshendelse: {}, brukere uten tiltakshendelse: {}", brukereMedTiltakshendelse, brukereUtenTiltakshendelse);
     }
 
     public void flettInnGjeldende14aVedtak(List<PortefoljebrukerOpensearchModell> brukerOpensearchModellList) {

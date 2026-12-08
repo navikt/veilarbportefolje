@@ -2,10 +2,9 @@ package no.nav.pto.veilarbportefolje.postgres
 
 import no.nav.common.types.identer.Fnr
 import no.nav.poao_tilgang.client.NorskIdent
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.ArbeidssoekerData
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.ArbeidssoekerDataRepository
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.ArbeidssoekerregisterRepository
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.toArbeidssoekerregisteretForOpensearch
+import no.nav.pto.veilarbportefolje.cv.CVRepositoryV2
 import no.nav.pto.veilarbportefolje.domene.HuskelappForBruker
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.SykmeldtForOpensearch
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriRepository
@@ -20,6 +19,7 @@ import no.nav.pto.veilarbportefolje.persononinfo.domene.NorskIdentMedHistorikk
 import no.nav.pto.veilarbportefolje.skjerming.SkjermingRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.domene.SykmeldtEntity
+import no.nav.pto.veilarbportefolje.tiltakshendelse.TiltakshendelseRepository
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -35,9 +35,10 @@ class PostgresOpensearchMapperV2(
     private val hendelseRepository: HendelseRepository,
     private val pdlIdentRepository: PdlIdentRepository,
     private val sykmeldtRepository: SykmeldtRepository,
-    private val arbeidssoekerDataRepository: ArbeidssoekerDataRepository,
     private val arbeidssoekerregisterRepository: ArbeidssoekerregisterRepository,
     private val skjermingRepository: SkjermingRepository,
+    private val cvRepositoryV2: CVRepositoryV2,
+    private val tiltakshendelseRepository: TiltakshendelseRepository,
 ) {
 
     fun flettInnData(brukere: List<PortefoljebrukerOpensearchModell>) {
@@ -46,9 +47,48 @@ class PostgresOpensearchMapperV2(
         flettInnFargekategori(brukere, fnrIdenterPerBruker)
         flettInnEldsteHendelsePerKategori(brukere, fnrIdenterPerBruker)
         flettInnSykmeldt(brukere, fnrIdenterPerBruker)
-        flettInnArbeidssoekerData(brukere, fnrIdenterPerBruker)
         flettInnArbeidssoekerregisteret(brukere, fnrIdenterPerBruker)
         flettInnSkjerming(brukere, fnrIdenterPerBruker)
+        flettInnCv(brukere, fnrIdenterPerBruker)
+        flettInnEldsteTiltakshendelse(brukere, fnrIdenterPerBruker)
+    }
+
+    // Tiltakshendelser er gyldige uavhengig av hvilken ident de er lagret på, så vi velger eldste på tvers av alle identer.
+    private fun flettInnEldsteTiltakshendelse(
+        brukere: List<PortefoljebrukerOpensearchModell>,
+        fnrIdenterPerBruker: Map<NorskIdent, List<NorskIdentMedHistorikk>>
+    ) {
+        val tiltakshendelserPerIdent = tiltakshendelseRepository
+            .hentTiltakshendelserForIdenter(alleIdenter(fnrIdenterPerBruker))
+            .groupBy { it.fnr().get() }
+
+        brukere.forEach { bruker ->
+            val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
+            val eldsteTiltakshendelseForAlleIdenter = identer
+                .flatMap { tiltakshendelserPerIdent[it.fnr] ?: emptyList() }
+                .minByOrNull { it.opprettet() ?: LocalDateTime.MAX }
+            bruker.tiltakshendelse = eldsteTiltakshendelseForAlleIdenter
+        }
+    }
+
+    private fun flettInnCv(
+        brukere: List<PortefoljebrukerOpensearchModell>,
+        fnrIdenterPerBruker: Map<NorskIdent, List<NorskIdentMedHistorikk>>
+    ) {
+        val cvPerIdent = cvRepositoryV2.hentCvPerIdent(alleIdenter(fnrIdenterPerBruker))
+
+        brukere.forEach { bruker ->
+            val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
+            val cv = velgDataForPrioritertIdent(
+                "cv",
+                bruker.fnr,
+                identer,
+                cvPerIdent,
+                { it.sisteMeldingMottatt ?: LocalDateTime.MIN }
+            )
+
+            bruker.cv_eksistere = cv?.cvEksisterer ?: false
+        }
     }
 
     private fun flettInnArbeidssoekerregisteret(
@@ -92,37 +132,6 @@ class PostgresOpensearchMapperV2(
 
             bruker.egen_ansatt = skjerming?.erSkjermet ?: false
             bruker.skjermet_til = skjerming?.skjermetTil?.toLocalDateTime()
-        }
-    }
-
-    private fun flettInnArbeidssoekerData(
-        brukere: List<PortefoljebrukerOpensearchModell>,
-        fnrIdenterPerBruker: Map<NorskIdent, List<NorskIdentMedHistorikk>>
-    ) {
-        val fnrs = alleIdenter(fnrIdenterPerBruker).map { Fnr.of(it) }
-        val opplysningerPerIdent = arbeidssoekerDataRepository.hentOpplysningerOmArbeidssoeker(fnrs)
-        val profileringPerIdent = arbeidssoekerDataRepository.hentProfileringsresultatListe(fnrs)
-        val arbeidssoekerDataPerIdent = opplysningerPerIdent.mapValues { (fnr, opplysninger) ->
-            ArbeidssoekerData(Fnr.of(fnr), opplysninger, profileringPerIdent[fnr])
-        }
-
-        brukere.forEach { bruker ->
-            val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
-            val arbeidssoekerData = velgDataForPrioritertIdent(
-                "arbeidssøkerdata",
-                bruker.fnr,
-                identer,
-                arbeidssoekerDataPerIdent,
-                { it.opplysningerOmArbeidssoeker?.sendtInnTidspunkt?.toLocalDateTime() ?: LocalDateTime.MIN }
-            )
-            val opplysninger = arbeidssoekerData?.opplysningerOmArbeidssoeker
-
-            bruker.utdanning = opplysninger?.utdanning?.name
-            bruker.utdanning_bestatt = opplysninger?.utdanningBestatt?.name
-            bruker.utdanning_godkjent = opplysninger?.utdanningGodkjent?.name
-            bruker.brukers_situasjoner = opplysninger?.jobbsituasjoner?.map { it.name }
-            bruker.utdanning_og_situasjon_sist_endret = opplysninger?.sendtInnTidspunkt?.toLocalDate()
-            bruker.profilering_resultat = arbeidssoekerData?.profilering?.profileringsresultat
         }
     }
 

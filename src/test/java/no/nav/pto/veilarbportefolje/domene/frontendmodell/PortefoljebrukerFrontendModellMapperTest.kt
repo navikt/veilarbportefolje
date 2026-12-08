@@ -1,18 +1,13 @@
 package no.nav.pto.veilarbportefolje.domene.frontendmodell
 
 import no.nav.pto.veilarbportefolje.aap.domene.AapRettighetstype
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.Profileringsresultat
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.Profileringsresultat
 import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
 import no.nav.pto.veilarbportefolje.domene.*
-import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetFiltervalg
+import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetAvansertFilterverdier
+import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetFilterverdier
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
-import no.nav.pto.veilarbportefolje.domene.opensearchmodell.ArbeidssoekerregisteretForOpensearch
-import no.nav.pto.veilarbportefolje.domene.opensearchmodell.DagpengerForOpensearch
-import no.nav.pto.veilarbportefolje.domene.opensearchmodell.OpplysningerOmArbeidssoekerForOpensearch
-import no.nav.pto.veilarbportefolje.domene.opensearchmodell.ProfileringForOpensearch
-import no.nav.pto.veilarbportefolje.domene.opensearchmodell.SykmeldtForOpensearch
-import no.nav.pto.veilarbportefolje.domene.opensearchmodell.UforetrygdForOpensearch
-import no.nav.pto.veilarbportefolje.domene.opensearchmodell.UngdomsprogramForOpensearch
+import no.nav.pto.veilarbportefolje.domene.opensearchmodell.*
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriVerdi
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
 import no.nav.pto.veilarbportefolje.hendelsesfilter.genererRandomHendelse
@@ -41,7 +36,12 @@ class PortefoljebrukerFrontendModellMapperTest {
             er_doed = true,
             ny_for_veileder = true,
             gjeldendeVedtak14a = null,
-            profilering_resultat = Profileringsresultat.OPPGITT_HINDRINGER,
+            arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(
+                profilering = ProfileringForOpensearch(Profileringsresultat.OPPGITT_HINDRINGER),
+                periodeStartDato = LocalDate.now().minusDays(5),
+                opplysninger = null,
+                periodeAvsluttetDato = null
+            ),
             egen_ansatt = false,
             skjermet_til = LocalDateTime.of(2020, 1, 1, 10, 0),
         )
@@ -63,33 +63,6 @@ class PortefoljebrukerFrontendModellMapperTest {
         Assertions.assertEquals(Profileringsresultat.OPPGITT_HINDRINGER, etiketter.profileringResultat)
         Assertions.assertEquals(false, etiketter.skjermet)
         Assertions.assertEquals(LocalDate.of(2020, 1, 1), etiketter.skjermetTil)
-    }
-
-    @Test
-    fun `profileringResultat skal hentes fra v3 når toggle er på`() {
-        val opensearchBruker = PortefoljebrukerOpensearchModell(
-            profilering_resultat = Profileringsresultat.OPPGITT_HINDRINGER,
-            arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(
-                periodeStartDato = LocalDate.of(2025, 1, 10),
-                profilering = ProfileringForOpensearch(Profileringsresultat.ANTATT_GODE_MULIGHETER)
-            )
-        )
-
-        val medToggle = PortefoljebrukerFrontendModellMapper.toPortefoljebrukerFrontendModell(
-            opensearchBruker = opensearchBruker,
-            ufordelt = true,
-            filtervalg = getFiltervalgDefaults(),
-            brukV3AvArbeidssoekerregisteret = true
-        )
-        val utenToggle = PortefoljebrukerFrontendModellMapper.toPortefoljebrukerFrontendModell(
-            opensearchBruker = opensearchBruker,
-            ufordelt = true,
-            filtervalg = getFiltervalgDefaults(),
-            brukV3AvArbeidssoekerregisteret = false
-        )
-
-        Assertions.assertEquals(Profileringsresultat.ANTATT_GODE_MULIGHETER, medToggle.etiketter.profileringResultat)
-        Assertions.assertEquals(Profileringsresultat.OPPGITT_HINDRINGER, utenToggle.etiketter.profileringResultat)
     }
 
     @Test
@@ -216,7 +189,6 @@ class PortefoljebrukerFrontendModellMapperTest {
             etternavn = "Nordmann",
             foedelandFulltNavn = "NOR",
             barn_under_18_aar = listOf(BarnUnder18AarData(8, null)),
-            utdanning_og_situasjon_sist_endret = LocalDate.of(2024, 1, 1),
             neste_svarfrist_stilling_fra_nav = LocalDate.of(2024, 5, 1),
         )
 
@@ -231,9 +203,7 @@ class PortefoljebrukerFrontendModellMapperTest {
         Assertions.assertEquals("Nordmann", frontendBruker.etternavn)
         Assertions.assertEquals("NOR", frontendBruker.foedeland)
         Assertions.assertEquals(listOf(BarnUnder18AarData(8, null)), frontendBruker.barnUnder18AarData)
-        Assertions.assertEquals(LocalDate.of(2024, 1, 1), frontendBruker.utdanningOgSituasjonSistEndret)
         Assertions.assertEquals(LocalDate.of(2024, 5, 1), frontendBruker.nesteSvarfristCvStillingFraNav)
-
     }
 
     @Test
@@ -375,12 +345,14 @@ class PortefoljebrukerFrontendModellMapperTest {
         val utgattVarselHendelse = genererRandomHendelse(Kategori.UTGATT_VARSEL).hendelse
         val udeltSamtalereferatHendelse = genererRandomHendelse(Kategori.UDELT_SAMTALEREFERAT).hendelse
         val kandidatForUtmeldingHendelse = genererRandomHendelse(Kategori.KANDIDAT_FOR_UTMELDING).hendelse
+        val samtykkeTilCvdelingHendelse = genererRandomHendelse(Kategori.SAMTYKKE_TIL_CVDELING).hendelse
         val opensearchBruker = PortefoljebrukerOpensearchModell(
             hendelser =
                 mapOf(
                     Kategori.UTGATT_VARSEL to utgattVarselHendelse,
                     Kategori.UDELT_SAMTALEREFERAT to udeltSamtalereferatHendelse,
-                    Kategori.KANDIDAT_FOR_UTMELDING to kandidatForUtmeldingHendelse
+                    Kategori.KANDIDAT_FOR_UTMELDING to kandidatForUtmeldingHendelse,
+                    Kategori.SAMTYKKE_TIL_CVDELING to samtykkeTilCvdelingHendelse
                 )
         )
 
@@ -411,7 +383,17 @@ class PortefoljebrukerFrontendModellMapperTest {
 
         val resultUtgåttVarsel = frontendBrukerUtgåttVarselFilter.hendelse
         val resultUdeltSamtalereferat = frontendBrukerUdeltSamtalereferatFilter.hendelse
+        val frontendBrukerCvKanDelesStillingFraNavFilter =
+            PortefoljebrukerFrontendModellMapper.toPortefoljebrukerFrontendModell(
+                opensearchBruker = opensearchBruker,
+                ufordelt = true,
+                filtervalg = getFiltervalgDefaults().copy(
+                    ferdigfilterListe = listOf(Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV)
+                )
+            )
+
         val resultKandidat = frontendBrukerKandidatForUtmeldingFilter.hendelse
+        val resultCvKanDeles = frontendBrukerCvKanDelesStillingFraNavFilter.hendelse
 
         Assertions.assertNotNull(resultUtgåttVarsel)
         Assertions.assertEquals(utgattVarselHendelse.beskrivelse, resultUtgåttVarsel!!.beskrivelse)
@@ -434,6 +416,11 @@ class PortefoljebrukerFrontendModellMapperTest {
             kandidatForUtmeldingHendelse.datoFrist?.dayOfMonth,
             resultKandidat.datoFrist?.dayOfMonth
         )
+
+        Assertions.assertNotNull(resultCvKanDeles)
+        Assertions.assertEquals(samtykkeTilCvdelingHendelse.beskrivelse, resultCvKanDeles!!.beskrivelse)
+        Assertions.assertEquals(samtykkeTilCvdelingHendelse.lenke, resultCvKanDeles.lenke)
+        Assertions.assertEquals(samtykkeTilCvdelingHendelse.dato.dayOfMonth, resultCvKanDeles.dato.dayOfMonth)
     }
 
     @Test
@@ -763,7 +750,7 @@ class PortefoljebrukerFrontendModellMapperTest {
             opensearchBruker = opensearchBruker,
             ufordelt = true,
             filtervalg = getFiltervalgDefaults().copy(
-                aktiviteterForenklet = listOf("BEHANDLING", "MOTE")
+                aktiviteterForenklet = listOf(AktivitetFilterverdier.BEHANDLING, AktivitetFilterverdier.MOTE)
             )
         )
 
@@ -805,10 +792,10 @@ class PortefoljebrukerFrontendModellMapperTest {
             filtervalg = getFiltervalgDefaults().copy(
                 aktiviteter =
                     mapOf(
-                        "BEHANDLING" to AktivitetFiltervalg.JA,
-                        "MOTE" to AktivitetFiltervalg.JA,
-                        "STILLING" to AktivitetFiltervalg.NEI,
-                        "TILTAK" to AktivitetFiltervalg.NEI
+                        AktivitetFilterverdier.BEHANDLING to AktivitetAvansertFilterverdier.JA,
+                        AktivitetFilterverdier.MOTE to AktivitetAvansertFilterverdier.JA,
+                        AktivitetFilterverdier.STILLING to AktivitetAvansertFilterverdier.NEI,
+                        AktivitetFilterverdier.TILTAK to AktivitetAvansertFilterverdier.NEI
                     )
             )
         )
@@ -838,10 +825,10 @@ class PortefoljebrukerFrontendModellMapperTest {
             ufordelt = true,
             filtervalg = getFiltervalgDefaults().copy(
                 aktiviteter = mapOf(
-                    "BEHANDLING" to AktivitetFiltervalg.JA,
-                    "STILLING" to AktivitetFiltervalg.JA,
+                    AktivitetFilterverdier.BEHANDLING to AktivitetAvansertFilterverdier.JA,
+                    AktivitetFilterverdier.STILLING to AktivitetAvansertFilterverdier.JA,
                 ),
-                aktiviteterForenklet = listOf("TILTAK", "MOTE")
+                aktiviteterForenklet = listOf(AktivitetFilterverdier.TILTAK, AktivitetFilterverdier.MOTE)
             )
         )
 

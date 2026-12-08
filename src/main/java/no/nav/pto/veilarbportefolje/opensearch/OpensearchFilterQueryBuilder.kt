@@ -1,7 +1,7 @@
 package no.nav.pto.veilarbportefolje.opensearch
 
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.JobbSituasjonBeskrivelse
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.inkludereSituasjonerFraBadeVeilarbregistreringOgArbeidssoekerregistrering
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.JobbSituasjonBeskrivelse
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.inkludereSituasjonerFraBadeVeilarbregistreringOgArbeidssoekerregistrering
 import no.nav.pto.veilarbportefolje.auth.BrukerinnsynTilganger
 import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
 import no.nav.pto.veilarbportefolje.domene.YtelseMapping
@@ -16,16 +16,11 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.S
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.SISTE_ENDRINGER_ER_SETT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.TILTAK
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.FARGEKATEGORI
-import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.FORMIDLINGSGRUPPE_KODE
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.HENDELSER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.HUSKELAPP
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SYKMELDT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SYKMELDT_HAR_ARBEIDSGIVER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.TILTAKSHENDELSE
-import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Arbeidssoeker.BRUKERS_SITUASJONER
-import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Arbeidssoeker.UTDANNING
-import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Arbeidssoeker.UTDANNING_BESTATT
-import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Arbeidssoeker.UTDANNING_GODKJENT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Arbeidssoekerregisteret.ARBEIDSSOEKERREGISTERET
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Arbeidssoekerregisteret.OPPLYSNINGER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Arbeidssoekerregisteret.OPPLYSNINGER_BRUKERS_SITUASJONER
@@ -272,19 +267,7 @@ class OpensearchFilterQueryBuilder {
     fun leggTilManuelleFilter(
         queryBuilder: BoolQueryBuilder,
         filtervalg: Filtervalg,
-        brukV3AvArbeidssoekerregisteret: Boolean = false
     ) {
-        fun opplysningerFelt(felt: String): String = "$ARBEIDSSOEKERREGISTERET.$OPPLYSNINGER.$felt"
-
-        val brukersSituasjonerFelt =
-            if (brukV3AvArbeidssoekerregisteret) opplysningerFelt(OPPLYSNINGER_BRUKERS_SITUASJONER) else BRUKERS_SITUASJONER
-        val utdanningFelt =
-            if (brukV3AvArbeidssoekerregisteret) opplysningerFelt(OPPLYSNINGER_UTDANNING) else UTDANNING
-        val utdanningBestattFelt =
-            if (brukV3AvArbeidssoekerregisteret) opplysningerFelt(OPPLYSNINGER_UTDANNING_BESTATT) else UTDANNING_BESTATT
-        val utdanningGodkjentFelt =
-            if (brukV3AvArbeidssoekerregisteret) opplysningerFelt(OPPLYSNINGER_UTDANNING_GODKJENT) else UTDANNING_GODKJENT
-
         if (filtervalg.alder.isNotEmpty()) {
             val subQuery = QueryBuilders.boolQuery()
             filtervalg.alder.forEach(Consumer { alder: String -> byggAlderQuery(alder, subQuery) })
@@ -295,11 +278,10 @@ class OpensearchFilterQueryBuilder {
             filtervalg.fodselsdagIMnd.stream().map { s: String -> s.toInt() }.collect(Collectors.toList())
 
         byggManuellFilter(fodseldagIMndQuery, queryBuilder, FODSELSDAG_I_MND)
-        byggManuellFilter(filtervalg.formidlingsgruppe, queryBuilder, FORMIDLINGSGRUPPE_KODE)
         byggManuellFilter(filtervalg.veiledere, queryBuilder, VEILEDER_ID)
         byggManuellFilter(filtervalg.manuellBrukerStatus, queryBuilder, MANUELL_BRUKER)
         byggManuellFilter(filtervalg.tiltakstyper, queryBuilder, TILTAK)
-        byggManuellFilter(filtervalg.aktiviteterForenklet, queryBuilder, AKTIVITETER)
+        byggManuellFilter(filtervalg.aktiviteterForenklet.map { it.name.lowercase() }, queryBuilder, AKTIVITETER)
         byggManuellFilter(
             filtervalg.innsatsgruppeGjeldendeVedtak14a,
             queryBuilder,
@@ -558,7 +540,9 @@ class OpensearchFilterQueryBuilder {
                 ArbeidssokerregisteretFilter.HAR_IKKE_AKTIV_PERIODE_I_ARBEIDSSOEKERREGISTERET ->
                     queryBuilder.must(
                         QueryBuilders.boolQuery()
-                            .should(QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(ARBEIDSSOEKERREGISTERET)))
+                            .should(
+                                QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(ARBEIDSSOEKERREGISTERET))
+                            )
                             .should(QueryBuilders.rangeQuery(periodeAvsluttetDatoFelt).lt("now"))
                     )
             }
@@ -757,6 +741,7 @@ class OpensearchFilterQueryBuilder {
         }
 
         if (filtervalg.harDinSituasjonSvar()) {
+            val brukersSituasjonerFelt = "$ARBEIDSSOEKERREGISTERET.$OPPLYSNINGER.$OPPLYSNINGER_BRUKERS_SITUASJONER"
             val brukerensSituasjonSubQuery = QueryBuilders.boolQuery()
             filtervalg.registreringstype.forEach(Consumer { jobbSituasjonBeskrivelse: JobbSituasjonBeskrivelse ->
                 if (jobbSituasjonBeskrivelse == JobbSituasjonBeskrivelse.INGEN_DATA) {
@@ -780,6 +765,7 @@ class OpensearchFilterQueryBuilder {
         }
 
         if (filtervalg.harUtdanningSvar()) {
+            val utdanningFelt = "$ARBEIDSSOEKERREGISTERET.$OPPLYSNINGER.$OPPLYSNINGER_UTDANNING"
             val brukerensUtdanningSubQuery = QueryBuilders.boolQuery()
             filtervalg.utdanning.forEach(Consumer { utdanningSvar: UtdanningSvar ->
                 if (utdanningSvar == UtdanningSvar.INGEN_DATA) {
@@ -795,6 +781,7 @@ class OpensearchFilterQueryBuilder {
         }
 
         if (filtervalg.harUtdanningBestattSvar()) {
+            val utdanningBestattFelt = "$ARBEIDSSOEKERREGISTERET.$OPPLYSNINGER.$OPPLYSNINGER_UTDANNING_BESTATT"
             val brukerensUtdanningSubQuery = QueryBuilders.boolQuery()
             filtervalg.utdanningBestatt.forEach(Consumer { utdanningSvar: UtdanningBestattSvar ->
                 if (utdanningSvar == UtdanningBestattSvar.INGEN_DATA) {
@@ -810,6 +797,7 @@ class OpensearchFilterQueryBuilder {
         }
 
         if (filtervalg.harUtdanningGodkjentSvar()) {
+            val utdanningGodkjentFelt = "$ARBEIDSSOEKERREGISTERET.$OPPLYSNINGER.$OPPLYSNINGER_UTDANNING_GODKJENT"
             val brukerensUtdanningSubQuery = QueryBuilders.boolQuery()
             filtervalg.utdanningGodkjent.forEach(Consumer { utdanningSvar: UtdanningGodkjentSvar ->
                 if (utdanningSvar == UtdanningGodkjentSvar.INGEN_DATA) {
@@ -851,18 +839,24 @@ class OpensearchFilterQueryBuilder {
         queryBuilder: BoolQueryBuilder
     ): List<BoolQueryBuilder> {
         return filtervalg.aktiviteter.entries.stream()
-            .map { entry: Map.Entry<String, AktivitetFiltervalg> ->
+            .map { entry: Map.Entry<AktivitetFilterverdier, AktivitetAvansertFilterverdier> ->
                 val navnPaaAktivitet = entry.key
                 val valg = entry.value
-                if (AktivitetFiltervalg.JA == valg) {
-                    return@map queryBuilder.filter(QueryBuilders.matchQuery(AKTIVITETER, navnPaaAktivitet))
-                } else if (AktivitetFiltervalg.NEI == valg && "TILTAK" == navnPaaAktivitet) {
+                if (AktivitetAvansertFilterverdier.JA == valg) {
+                    return@map queryBuilder.filter(
+                        QueryBuilders.matchQuery(
+                            AKTIVITETER,
+                            navnPaaAktivitet.name.lowercase()
+                        )
+                    )
+                } else if (AktivitetAvansertFilterverdier.NEI == valg && AktivitetFilterverdier.TILTAK == navnPaaAktivitet) {
                     return@map queryBuilder.filter(
                         QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(TILTAK))
                     )
-                } else if (AktivitetFiltervalg.NEI == valg) {
+                } else if (AktivitetAvansertFilterverdier.NEI == valg) {
                     return@map queryBuilder.filter(
-                        QueryBuilders.boolQuery().mustNot(QueryBuilders.matchQuery(AKTIVITETER, navnPaaAktivitet))
+                        QueryBuilders.boolQuery()
+                            .mustNot(QueryBuilders.matchQuery(AKTIVITETER, navnPaaAktivitet.name.lowercase()))
                     )
                 } else {
                     return@map queryBuilder
@@ -890,6 +884,7 @@ class OpensearchFilterQueryBuilder {
             Brukerstatus.UTGATTE_VARSEL -> QueryBuilders.existsQuery("$HENDELSER.${Kategori.UTGATT_VARSEL.name}")
             Brukerstatus.UDELT_SAMTALEREFERAT -> QueryBuilders.existsQuery("$HENDELSER.${Kategori.UDELT_SAMTALEREFERAT.name}")
             Brukerstatus.KANDIDAT_FOR_UTMELDING -> QueryBuilders.existsQuery("$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}")
+            Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV -> QueryBuilders.existsQuery("$HENDELSER.${Kategori.SAMTYKKE_TIL_CVDELING.name}")
             Brukerstatus.MINE_FARGEKATEGORIER -> QueryBuilders.boolQuery()  // Denne håndteres kun i frontend, så vi trenger ikke å filtrere på noe her
         }
         return queryBuilder
@@ -1077,6 +1072,11 @@ class OpensearchFilterQueryBuilder {
                 filtrereVeilederOgEnhet,
                 StatustallAggregationKey.KANDIDAT_FOR_UTMELDING.key,
                 "$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}"
+            ),
+            mustExistFilter(
+                filtrereVeilederOgEnhet,
+                StatustallAggregationKey.CV_KAN_DELES_STILLING_FRA_NAV.key,
+                "$HENDELSER.${Kategori.SAMTYKKE_TIL_CVDELING.name}"
             )
         )
 

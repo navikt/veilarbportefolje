@@ -2,7 +2,7 @@ package no.nav.pto.veilarbportefolje.lagredefilter.minefilter
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import no.nav.common.json.JsonUtils
-import no.nav.pto.veilarbportefolje.arbeidssoeker.v2.JobbSituasjonBeskrivelse
+import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.JobbSituasjonBeskrivelse
 import no.nav.pto.veilarbportefolje.domene.Kjonn
 import no.nav.pto.veilarbportefolje.domene.ManuellBrukerStatus
 import no.nav.pto.veilarbportefolje.domene.filtervalg.*
@@ -18,10 +18,9 @@ data class AktiveFiltervalg(
     val alder: List<String> = emptyList(),
     val kjonn: Kjonn? = null,
     val fodselsdagIMnd: List<String> = emptyList(),
-    val formidlingsgruppe: List<Formidlingsgruppe> = emptyList(),
     val veiledere: List<String> = emptyList(),
-    val aktiviteter: Map<String, AktivitetFiltervalg> = emptyMap(),
-    val aktiviteterForenklet: List<String> = emptyList(),
+    val aktiviteter: Map<AktivitetFilterverdier, AktivitetAvansertFilterverdier> = emptyMap(),
+    val aktiviteterForenklet: List<AktivitetFilterverdier> = emptyList(),
     val tiltakstyper: List<String> = emptyList(),
     val manuellBrukerStatus: List<ManuellBrukerStatus> = emptyList(),
     val navnEllerFnrQuery: String = "",
@@ -65,7 +64,6 @@ fun ekstraherAktiveFiltervalg(filtervalg: Filtervalg): AktiveFiltervalg =
         alder = filtervalg.alder,
         kjonn = filtervalg.kjonn,
         fodselsdagIMnd = filtervalg.fodselsdagIMnd,
-        formidlingsgruppe = filtervalg.formidlingsgruppe,
         veiledere = filtervalg.veiledere,
         aktiviteter = if (filtervalg.harAktiviteterAvansert()) filtervalg.aktiviteter else emptyMap(),
         aktiviteterForenklet = filtervalg.aktiviteterForenklet,
@@ -112,7 +110,6 @@ fun rekonstruerFiltervalgFraAktive(aktive: AktiveFiltervalg): Filtervalg =
         alder = aktive.alder,
         kjonn = aktive.kjonn,
         fodselsdagIMnd = aktive.fodselsdagIMnd,
-        formidlingsgruppe = aktive.formidlingsgruppe,
         veiledere = aktive.veiledere,
         aktiviteter = aktive.aktiviteter,
         aktiviteterForenklet = aktive.aktiviteterForenklet,
