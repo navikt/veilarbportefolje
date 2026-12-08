@@ -2,7 +2,6 @@ package no.nav.pto.veilarbportefolje.opensearch
 
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.JobbSituasjonBeskrivelse
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.inkludereSituasjonerFraBadeVeilarbregistreringOgArbeidssoekerregistrering
-import no.nav.pto.veilarbportefolje.auth.BrukerinnsynTilganger
 import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
 import no.nav.pto.veilarbportefolje.domene.YtelseMapping
 import no.nav.pto.veilarbportefolje.domene.filtervalg.*
@@ -32,7 +31,6 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.CV.CV_EKSISTE
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.CV.NESTE_CV_KAN_DELES_STATUS
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Dialog.VENTER_PA_SVAR_FRA_BRUKER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Dialog.VENTER_PA_SVAR_FRA_NAV
-import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.NavAnsatt.EGEN_ANSATT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Oppfolging.ENHET_ID
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Oppfolging.GJELDENDE_VEDTAK_14A
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Oppfolging.GJELDENDE_VEDTAK_14A_HOVEDMAL
@@ -46,7 +44,6 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.BA
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.BARN_UNDER_18_AAR_ALDER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.BARN_UNDER_18_AAR_DISKRESJONSKODE
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.BYDELSNUMMER
-import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.DISKRESJONSKODE
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.FNR
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.FODSELSDAG_I_MND
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.FODSELSDATO
@@ -67,7 +64,6 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Ytelser.UFORE
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Ytelser.UNGDOMSPROGRAM
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Ytelser.YTELSE
 import no.nav.pto.veilarbportefolje.opensearch.domene.StatustallResponse.StatustallAggregationKey
-import no.nav.pto.veilarbportefolje.persononinfo.domene.Adressebeskyttelse
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringsKategori
 import no.nav.pto.veilarbportefolje.util.DateUtils
 import org.apache.commons.lang3.StringUtils
@@ -90,71 +86,6 @@ class OpensearchFilterQueryBuilder {
     companion object {
         private val log: Logger = LoggerFactory.getLogger(OpensearchFilterQueryBuilder::class.java)
     }
-
-    fun leggTilBrukerinnsynTilgangFilter(
-        boolQuery: BoolQueryBuilder,
-        brukerInnsynTilganger: BrukerinnsynTilganger,
-        filterType: BrukerinnsynTilgangFilterType
-    ): BoolQueryBuilder {
-        return when (filterType) {
-            BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ -> {
-                if (!brukerInnsynTilganger.tilgangTilAdressebeskyttelseStrengtFortrolig) {
-                    boolQuery.mustNot(
-                        QueryBuilders.matchQuery(
-                            DISKRESJONSKODE,
-                            Adressebeskyttelse.STRENGT_FORTROLIG.diskresjonskode
-                        )
-                    )
-                }
-
-                if (!brukerInnsynTilganger.tilgangTilAdressebeskyttelseFortrolig) {
-                    boolQuery.mustNot(
-                        QueryBuilders.matchQuery(
-                            DISKRESJONSKODE,
-                            Adressebeskyttelse.FORTROLIG.diskresjonskode
-                        )
-                    )
-                }
-
-                if (!brukerInnsynTilganger.tilgangTilSkjerming) {
-                    boolQuery.mustNot(QueryBuilders.matchQuery(EGEN_ANSATT, true))
-                }
-
-                boolQuery
-            }
-
-            BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ -> {
-                val shouldBoolQuery = QueryBuilders.boolQuery()
-
-                if (!brukerInnsynTilganger.tilgangTilAdressebeskyttelseStrengtFortrolig) {
-                    shouldBoolQuery.should(
-                        QueryBuilders.matchQuery(
-                            DISKRESJONSKODE,
-                            Adressebeskyttelse.STRENGT_FORTROLIG.diskresjonskode
-                        )
-                    )
-                }
-
-                if (!brukerInnsynTilganger.tilgangTilAdressebeskyttelseFortrolig) {
-                    shouldBoolQuery.should(
-                        QueryBuilders.matchQuery(
-                            DISKRESJONSKODE,
-                            Adressebeskyttelse.FORTROLIG.diskresjonskode
-                        )
-                    )
-                }
-
-                if (!brukerInnsynTilganger.tilgangTilSkjerming) {
-                    shouldBoolQuery.should(QueryBuilders.matchQuery(EGEN_ANSATT, true))
-                }
-
-                boolQuery.must(shouldBoolQuery)
-
-                boolQuery
-            }
-        }
-    }
-
 
     fun leggTilBarnFilter(
         filtervalg: Filtervalg,
