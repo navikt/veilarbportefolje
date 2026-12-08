@@ -78,7 +78,11 @@ public class OppfolgingsbrukerRepositoryV3 {
     }
 
     private static String fnrListParam(List<Fnr> fnrIdenter) {
-        return fnrIdenter.stream().map(Fnr::get).collect(Collectors.joining(",", "{", "}"));
+        return identListParam(fnrIdenter.stream().map(Fnr::get).toList());
+    }
+
+    private static String identListParam(List<String> identer) {
+        return identer.stream().collect(Collectors.joining(",", "{", "}"));
     }
 
 
@@ -127,7 +131,7 @@ public class OppfolgingsbrukerRepositoryV3 {
                                 rs.getString(HOVEDMAALKODE),
                                 toZonedDateTime(rs.getTimestamp(ENDRET_DATO))
                         ),
-                        fnrs.stream().collect(Collectors.joining(",", "{", "}")))
+                        identListParam(fnrs))
                 .stream()
                 .collect(Collectors.toMap(OppfolgingsbrukerEntity::fodselsnr, entity -> entity));
     }
@@ -139,7 +143,7 @@ public class OppfolgingsbrukerRepositoryV3 {
 
     public List<String> finnSkjulteBrukere(List<String> fnrListe, BrukerinnsynTilganger brukerInnsynTilganger) {
         var params = new MapSqlParameterSource();
-        params.addValue("fnrListe", fnrListe.stream().collect(Collectors.joining(",", "{", "}")));
+        params.addValue("fnrListe", identListParam(fnrListe));
         params.addValue("tilgangTilEgenAnsatt", brukerInnsynTilganger.tilgangTilSkjerming());
         params.addValue("tilgangTilAdressebeskyttelseStrengtFortrolig", brukerInnsynTilganger.tilgangTilAdressebeskyttelseStrengtFortrolig());
         params.addValue("tilgangTilAdressebeskyttelseFortrolig", brukerInnsynTilganger.tilgangTilAdressebeskyttelseFortrolig());
@@ -217,7 +221,7 @@ public class OppfolgingsbrukerRepositoryV3 {
             WHERE aktorid = ANY (:aktorIder::varchar[])
                 """;
         var params = new MapSqlParameterSource()
-                .addValue("aktorIder", aktorIder.stream().map(AktorId::get).collect(Collectors.joining(",", "{", "}")));
+                .addValue("aktorIder", identListParam(aktorIder.stream().map(AktorId::get).toList()));
         Map<AktorId, NavKontor> result = new HashMap<>();
         dbNamed.query(sql, params, rs -> {
             NavKontor navKontor = NavKontor.navKontorOrNull(rs.getString("kontor_id"));
