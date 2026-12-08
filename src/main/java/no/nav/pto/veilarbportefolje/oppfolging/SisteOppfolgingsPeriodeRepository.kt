@@ -1,15 +1,13 @@
 package no.nav.pto.veilarbportefolje.oppfolging
 
-import lombok.RequiredArgsConstructor
 import lombok.SneakyThrows
-import lombok.extern.slf4j.Slf4j
 import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.Fnr
 import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGINGSPERIODE_MELDING.*
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
 import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsKontorEndretDTO
-import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsperiodeDTO
 import no.nav.pto.veilarbportefolje.oppfolging.dto.SisteEndringsType
+import no.nav.pto.veilarbportefolje.oppfolging.dto.SisteOppfolgingsperiodeData
 import no.nav.pto.veilarbportefolje.oppfolging.dto.StartOppfolgingsperiodeDTO
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -19,10 +17,8 @@ import java.sql.Timestamp
 import java.time.Instant
 import java.util.*
 
-@Slf4j
 @Repository
-@RequiredArgsConstructor
-class OppfolgingsRepository (private val db: JdbcTemplate) {
+class SisteOppfolgingsPeriodeRepository (private val db: JdbcTemplate) {
 
     fun oppdaterOppfolgingsperiode(oppfolgingsperiodeDTO: StartOppfolgingsperiodeDTO, kafkaMetadata: KafkaRecordMetadata): Int {
         return db.update(
@@ -58,12 +54,12 @@ class OppfolgingsRepository (private val db: JdbcTemplate) {
         """.trimIndent(),
             oppfolgingsperiodeDTO.aktorId,
             oppfolgingsperiodeDTO.ident,
-            oppfolgingsperiodeDTO.startTidspunkt.toInstant().toString(),
+            oppfolgingsperiodeDTO.startTidspunkt,
             oppfolgingsperiodeDTO.kontor?.kontorId,
             oppfolgingsperiodeDTO.kontor?.kontorNavn,
             oppfolgingsperiodeDTO.oppfolgingsperiodeUuid,
             oppfolgingsperiodeDTO.sisteEndringsType.name,
-            oppfolgingsperiodeDTO.producerTimestamp.toInstant().toString(),
+            oppfolgingsperiodeDTO.producerTimestamp,
             kafkaMetadata.offset,
             kafkaMetadata.key,
             kafkaMetadata.partition,
@@ -104,18 +100,18 @@ class OppfolgingsRepository (private val db: JdbcTemplate) {
         """.trimIndent(),
             oppfolgingsperiodeDTO.aktorId,
             oppfolgingsperiodeDTO.ident,
-            oppfolgingsperiodeDTO.startTidspunkt.toInstant().toString(),
+            oppfolgingsperiodeDTO.startTidspunkt,
             oppfolgingsperiodeDTO.kontor.kontorId,
             oppfolgingsperiodeDTO.kontor.kontorNavn,
             oppfolgingsperiodeDTO.oppfolgingsperiodeUuid,
             oppfolgingsperiodeDTO.sisteEndringsType.name,
-            oppfolgingsperiodeDTO.producerTimestamp.toInstant().toString(),
+            oppfolgingsperiodeDTO.producerTimestamp,
             kafkaMetadata.offset,
             kafkaMetadata.key,
             kafkaMetadata.partition,
         )
     }
-    fun hentOppfolgingData(aktoerId: AktorId): Optional<OppfolgingsperiodeDTO> {
+    fun hentOppfolgingData(aktoerId: AktorId): Optional<SisteOppfolgingsperiodeData> {
         val oppfolgingsperiode = db.query(
             "SELECT * FROM $TABLE_NAME WHERE $AKTOR_ID = ?",
             RowMapper { rs: ResultSet?, i: Int -> this.mapToBrukerOppdatertInformasjon(rs, i) },
@@ -125,11 +121,11 @@ class OppfolgingsRepository (private val db: JdbcTemplate) {
     }
 
     @SneakyThrows
-    private fun mapToBrukerOppdatertInformasjon(rs: ResultSet?, i: Int): OppfolgingsperiodeDTO? {
+    private fun mapToBrukerOppdatertInformasjon(rs: ResultSet?, i: Int): SisteOppfolgingsperiodeData? {
         if (rs == null || rs.getString(AKTOR_ID) == null) {
             return null
         }
-        return OppfolgingsperiodeDTO(
+        return SisteOppfolgingsperiodeData(
             AktorId(rs.getString(AKTOR_ID)),
             Fnr(rs.getString(IDENT)),
             rs.getString(KONTOR_ID),

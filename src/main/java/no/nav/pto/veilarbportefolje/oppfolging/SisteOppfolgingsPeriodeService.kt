@@ -1,7 +1,5 @@
 package no.nav.pto.veilarbportefolje.oppfolging
 
-import lombok.RequiredArgsConstructor
-import lombok.extern.slf4j.Slf4j
 import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordConsumerService
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
@@ -12,11 +10,10 @@ import no.nav.pto.veilarbportefolje.oppfolging.dto.StartOppfolgingsperiodeDTO
 import no.nav.pto.veilarbportefolje.util.SecureLog
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import java.time.ZonedDateTime
 
-@Slf4j
 @Service
-@RequiredArgsConstructor
-class OppfolgingsPeriodeService(
+class SisteOppfolgingsPeriodeService(
     val oppfolgingStartetService: OppfolgingStartetService,
     val oppfolgingAvsluttetService: OppfolgingAvsluttetService
 ) : KafkaRecordConsumerService<SisteOppfolgingsperiodeDTO>() {
@@ -47,7 +44,10 @@ class OppfolgingsPeriodeService(
             }
 
             is AvsluttetOppfolgingsperiodeDTO -> {
-                if (kafkaRecord.startTidspunkt.isAfter(kafkaRecord.sluttTidspunkt)) {
+                val startTidspunkt = ZonedDateTime.parse(kafkaRecord.startTidspunkt)
+                val sluttTidspunkt = ZonedDateTime.parse(kafkaRecord.sluttTidspunkt)
+
+                if (startTidspunkt.isAfter(sluttTidspunkt)) {
                     log.error("Ugyldig start/slutt dato for siste oppfolging periode på bruker: " + kafkaRecord.aktorId)
                     return
                 }
@@ -58,7 +58,7 @@ class OppfolgingsPeriodeService(
                 )
                 oppfolgingAvsluttetService.behandleAvsluttOppfolgingsperiode(
                     AktorId.of(kafkaRecord.aktorId),
-                    kafkaRecord.sluttTidspunkt
+                    sluttTidspunkt
                 )
             }
         }

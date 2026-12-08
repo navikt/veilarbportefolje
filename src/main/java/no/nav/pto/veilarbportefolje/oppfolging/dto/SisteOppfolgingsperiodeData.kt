@@ -5,7 +5,7 @@ import no.nav.common.types.identer.Fnr
 import java.sql.Timestamp
 import java.util.UUID
 
-data class OppfolgingsperiodeDTO (
+data class SisteOppfolgingsperiodeData (
     val aktorId: AktorId,
     val fnr: Fnr,
     val navKontorId: String?,

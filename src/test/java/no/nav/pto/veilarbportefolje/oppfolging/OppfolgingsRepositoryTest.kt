@@ -16,12 +16,12 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import java.sql.Timestamp
-import java.time.ZonedDateTime
+import java.time.Instant
 import java.util.UUID
 
 @SpringBootTest(classes = [ApplicationConfigTest::class])
-class OppfolgingsRepositoryTest(
-    @param:Autowired private val repository: OppfolgingsRepository,
+class SisteOppfolgingsPeriodeRepositoryTest(
+    @param:Autowired private val repository: SisteOppfolgingsPeriodeRepository,
     @param:Autowired private val jdbcTemplate: JdbcTemplate,
 ) {
     @BeforeEach
@@ -43,11 +43,11 @@ class OppfolgingsRepositoryTest(
             assertThat(it.fnr.get()).isEqualTo(melding.ident)
             assertThat(it.navKontorId).isEqualTo(melding.kontor?.kontorId)
             assertThat(it.navKontorNavn).isEqualTo(melding.kontor?.kontorNavn)
-            assertThat(it.startDato).isEqualTo(Timestamp.from(melding.startTidspunkt.toInstant()))
+            assertThat(it.startDato).isEqualTo(Timestamp.from(Instant.parse(melding.startTidspunkt)))
             assertThat(it.sluttDato).isNull()
-            assertThat(it.oppfolgingsperiodeId).isEqualTo(melding.oppfolgingsperiodeUuid)
+            assertThat(it.oppfolgingsperiodeId).isEqualTo(UUID.fromString(melding.oppfolgingsperiodeUuid))
             assertThat(it.sisteEndringsType).isEqualTo(melding.sisteEndringsType)
-            assertThat(it.producerTimestamp).isEqualTo(Timestamp.from(melding.producerTimestamp.toInstant()))
+            assertThat(it.producerTimestamp).isEqualTo(Timestamp.from(Instant.parse(melding.producerTimestamp)))
         }
     }
 
@@ -89,7 +89,7 @@ class OppfolgingsRepositoryTest(
         assertThat(resultat).hasValueSatisfying {
             assertThat(it.fnr.get()).isEqualTo(oppdatertMelding.ident)
             assertThat(it.navKontorId).isEqualTo(oppdatertMelding.kontor.kontorId)
-            assertThat(it.oppfolgingsperiodeId).isEqualTo(oppdatertMelding.oppfolgingsperiodeUuid)
+            assertThat(it.oppfolgingsperiodeId).isEqualTo(UUID.fromString(oppdatertMelding.oppfolgingsperiodeUuid))
         }
     }
 
@@ -97,13 +97,13 @@ class OppfolgingsRepositoryTest(
         aktorId: String = "1234567890123",
         ident: String = "12345678901",
     ) = StartOppfolgingsperiodeDTO(
-        oppfolgingsperiodeUuid = UUID.randomUUID(),
+        oppfolgingsperiodeUuid = UUID.randomUUID().toString(),
         sisteEndringsType = SisteEndringsType.OPPFOLGING_STARTET,
         aktorId = aktorId,
         ident = ident,
-        startTidspunkt = ZonedDateTime.parse("2026-01-01T10:00:00Z"),
+        startTidspunkt = "2026-01-01T10:00:00Z",
         kontor = null,
-        producerTimestamp = ZonedDateTime.parse("2026-01-01T10:01:00Z"),
+        producerTimestamp = "2026-01-01T10:01:00Z",
     )
 
     private fun endreArbeidsoppfolgingskontor(
@@ -112,13 +112,13 @@ class OppfolgingsRepositoryTest(
         kontorId: String = "1234",
         kontorNavn: String = "KontorNavn",
     ) = OppfolgingsKontorEndretDTO(
-        oppfolgingsperiodeUuid = UUID.randomUUID(),
+        oppfolgingsperiodeUuid = UUID.randomUUID().toString(),
         sisteEndringsType = SisteEndringsType.ARBEIDSOPPFOLGINGSKONTOR_ENDRET,
         aktorId = aktorId,
         ident = ident,
-        startTidspunkt = ZonedDateTime.parse("2026-01-01T10:00:00Z"),
+        startTidspunkt = "2026-01-01T10:00:00Z",
         kontor = KontorDto(kontorNavn = kontorNavn, kontorId = kontorId),
-        producerTimestamp = ZonedDateTime.parse("2026-01-01T10:01:00Z"),
+        producerTimestamp = "2026-01-01T10:01:00Z",
     )
 
     private fun avsluttetOppfolgingsperiode(
@@ -126,13 +126,13 @@ class OppfolgingsRepositoryTest(
         ident: String = "12345678901",
         kontorId: String = "1234",
     ) = AvsluttetOppfolgingsperiodeDTO(
-        oppfolgingsperiodeUuid = UUID.randomUUID(),
+        oppfolgingsperiodeUuid = UUID.randomUUID().toString(),
         sisteEndringsType = SisteEndringsType.OPPFOLGING_AVSLUTTET,
         aktorId = aktorId,
         ident = ident,
-        startTidspunkt = ZonedDateTime.parse("2026-01-01T10:00:00Z"),
+        startTidspunkt = "2026-01-01T10:00:00Z",
         kontor = KontorDto(kontorNavn = "Nav", kontorId = kontorId),
-        sluttTidspunkt = ZonedDateTime.parse("2026-01-02T10:00:00Z"),
-        producerTimestamp = ZonedDateTime.parse("2026-01-01T10:01:00Z"),
+        sluttTidspunkt = "2026-01-02T10:00:00Z",
+        producerTimestamp = "2026-01-01T10:01:00Z",
     )
 }

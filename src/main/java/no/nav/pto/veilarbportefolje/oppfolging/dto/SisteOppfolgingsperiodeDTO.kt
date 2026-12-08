@@ -3,7 +3,6 @@ package no.nav.pto.veilarbportefolje.oppfolging.dto
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import java.time.ZonedDateTime
-import java.util.UUID
 
 data class KontorDto(
     val kontorNavn: String,
@@ -17,51 +16,51 @@ data class KontorDto(
     JsonSubTypes.Type(value = AvsluttetOppfolgingsperiodeDTO::class, name = "OPPFOLGING_AVSLUTTET")
 )
 abstract class SisteOppfolgingsperiodeDTO (
-    val oppfolgingsperiodeUuid: UUID,
+    val oppfolgingsperiodeUuid: String,
     val sisteEndringsType: SisteEndringsType,
     val aktorId: String,
     val ident: String,
-    val startTidspunkt: ZonedDateTime,
-    open val sluttTidspunkt: ZonedDateTime? = null,
+    val startTidspunkt: String,
+    open val sluttTidspunkt: String? = null,
     open val kontor: KontorDto? = null,
-    val producerTimestamp: ZonedDateTime = ZonedDateTime.now()
+    val producerTimestamp: String = ZonedDateTime.now().toString()
 )
 
 class StartOppfolgingsperiodeDTO(
-    oppfolgingsperiodeUuid: UUID,
+    oppfolgingsperiodeUuid: String,
     sisteEndringsType: SisteEndringsType = SisteEndringsType.OPPFOLGING_STARTET,
     aktorId: String,
     ident: String,
-    startTidspunkt: ZonedDateTime,
-    override val sluttTidspunkt: ZonedDateTime? = null,
+    startTidspunkt: String,
+    override val sluttTidspunkt: String? = null,
     override val kontor: KontorDto?,
-    producerTimestamp: ZonedDateTime = ZonedDateTime.now(),
+    producerTimestamp: String = ZonedDateTime.now().toString(),
 ) : SisteOppfolgingsperiodeDTO(
     oppfolgingsperiodeUuid, sisteEndringsType, aktorId, ident, startTidspunkt, sluttTidspunkt, kontor, producerTimestamp,
 )
 
 class OppfolgingsKontorEndretDTO(
-    oppfolgingsperiodeUuid: UUID,
+    oppfolgingsperiodeUuid: String,
     sisteEndringsType: SisteEndringsType = SisteEndringsType.ARBEIDSOPPFOLGINGSKONTOR_ENDRET,
     aktorId: String,
     ident: String,
-    startTidspunkt: ZonedDateTime,
-    override val sluttTidspunkt: ZonedDateTime? = null,
+    startTidspunkt: String,
+    override val sluttTidspunkt: String? = null,
     override val kontor: KontorDto,
-    producerTimestamp: ZonedDateTime = ZonedDateTime.now(),
+    producerTimestamp: String = ZonedDateTime.now().toString(),
 ) : SisteOppfolgingsperiodeDTO(
     oppfolgingsperiodeUuid, sisteEndringsType, aktorId, ident, startTidspunkt, sluttTidspunkt, kontor, producerTimestamp,
 )
 
 class AvsluttetOppfolgingsperiodeDTO(
-    oppfolgingsperiodeUuid: UUID,
+    oppfolgingsperiodeUuid: String,
     sisteEndringsType: SisteEndringsType = SisteEndringsType.OPPFOLGING_AVSLUTTET,
     aktorId: String,
     ident: String,
-    startTidspunkt: ZonedDateTime,
-    override val sluttTidspunkt: ZonedDateTime,
+    startTidspunkt: String,
+    override val sluttTidspunkt: String,
     override val kontor: KontorDto? = null,
-    producerTimestamp: ZonedDateTime = ZonedDateTime.now(),
+    producerTimestamp: String = ZonedDateTime.now().toString(),
 ) : SisteOppfolgingsperiodeDTO(
     oppfolgingsperiodeUuid, sisteEndringsType, aktorId, ident, startTidspunkt, sluttTidspunkt, kontor, producerTimestamp,
 )

@@ -9,13 +9,13 @@ abstract class KafkaRecordConsumerService<T> : KafkaCommonConsumerService<T>() {
     @Override
     public override fun behandleKafkaRecord(kafkaRecord: ConsumerRecord<String, T>) {
         loggKafkaRecordInformasjon(kafkaRecord)
-        behandleKafkaMeldingMedMetadata(kafkaRecord.value() as T, KafkaRecordMetadata(kafkaRecord.partition(), kafkaRecord.offset(), kafkaRecord.key()?.toString()))
+        behandleKafkaMeldingMedMetadata(kafkaRecord.value(), KafkaRecordMetadata(kafkaRecord.partition(), kafkaRecord.offset(), kafkaRecord.key()))
     }
 
     @Override
     public override fun behandleKafkaRecordMedLongKey(kafkaRecord: ConsumerRecord<Long, T>) {
         loggKafkaRecordInformasjon(kafkaRecord)
-        behandleKafkaMeldingMedMetadata(kafkaRecord.value() as T, KafkaRecordMetadata(kafkaRecord.partition(), kafkaRecord.offset(), kafkaRecord.key()?.toString()))
+        behandleKafkaMeldingMedMetadata(kafkaRecord.value(), KafkaRecordMetadata(kafkaRecord.partition(), kafkaRecord.offset(), kafkaRecord.key().toString()))
     }
 
     protected abstract fun behandleKafkaMeldingMedMetadata(kafkaRecord: T, kafkaRecordMetadata: KafkaRecordMetadata)

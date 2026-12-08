@@ -210,8 +210,8 @@ import static org.mockito.Mockito.when;
         VeiledergrupperRepository.class,
         MineFilterService.class,
         MineFilterRepository.class,
-        OppfolgingsPeriodeService.class,
-        OppfolgingsRepository.class
+        SisteOppfolgingsPeriodeService.class,
+        SisteOppfolgingsPeriodeRepository.class
 })
 public class ApplicationConfigTest {
 

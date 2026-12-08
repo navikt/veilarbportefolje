@@ -44,7 +44,7 @@ import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
 @RequiredArgsConstructor
 public class OppfolgingStartetService {
     private final OppfolgingRepositoryV2 oppfolgingRepositoryV2;
-    private final OppfolgingsRepository oppfolgingsRepository;
+    private final SisteOppfolgingsPeriodeRepository sisteOppfolgingsperiodeRepository;
     private final OpensearchIndexer opensearchIndexer;
     private final PdlService pdlService;
     private final Siste14aVedtakService siste14aVedtakService;
@@ -79,11 +79,11 @@ public class OppfolgingStartetService {
     }
 
     public void behandleOppfolgingStartetMelding(StartOppfolgingsperiodeDTO oppfolgingDto, KafkaRecordMetadata kafkaMetadata) {
-        oppfolgingsRepository.oppdaterOppfolgingsperiode(oppfolgingDto, kafkaMetadata);
+        sisteOppfolgingsperiodeRepository.oppdaterOppfolgingsperiode(oppfolgingDto, kafkaMetadata);
     }
 
     public void behandleOppfolgingsKontorEndretMelding(OppfolgingsKontorEndretDTO oppfolgingDto, KafkaRecordMetadata kafkaMetadata) {
-        oppfolgingsRepository.oppdaterOppfolgingsKontor(oppfolgingDto, kafkaMetadata);
+        sisteOppfolgingsperiodeRepository.oppdaterOppfolgingsKontor(oppfolgingDto, kafkaMetadata);
     }
 
     private void oppdaterEnhetVedKontorbytteHuskelappFargekategori(Fnr fnr, AktorId aktorId, Optional<NavKontor> gammeltNavKontor, NavKontor nyttNavKontor) {

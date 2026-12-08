@@ -13,7 +13,7 @@ import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriService;
 import no.nav.pto.veilarbportefolje.huskelapp.HuskelappService;
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer;
 import no.nav.pto.veilarbportefolje.oppfolging.domene.OppfolgingData;
-import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsperiodeDTO;
+import no.nav.pto.veilarbportefolje.oppfolging.dto.SisteOppfolgingsperiodeData;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerServiceV2;
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository;
@@ -39,7 +39,7 @@ import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
 public class OppfolgingAvsluttetService {
     private final HuskelappService huskelappService;
     private final OppfolgingRepositoryV2 oppfolgingRepositoryV2;
-    private final OppfolgingsRepository oppfolgingsRepository;
+    private final SisteOppfolgingsPeriodeRepository sisteOppfolgingsperiodeRepository;
     private final CVServiceV2 cvServiceV2;
     private final PdlService pdlService;
     private final OpensearchIndexer opensearchIndexer;
@@ -100,7 +100,7 @@ public class OppfolgingAvsluttetService {
     }
 
     public void behandleAvsluttOppfolgingsperiode(AktorId aktorId, ZonedDateTime avsluttetDato) {
-        Optional<OppfolgingsperiodeDTO> oppfolgingsbruker = oppfolgingsRepository.hentOppfolgingData(aktorId);
+        Optional<SisteOppfolgingsperiodeData> oppfolgingsbruker = sisteOppfolgingsperiodeRepository.hentOppfolgingData(aktorId);
 
         if (oppfolgingsbruker.isEmpty()) {
             // Dersom personen ikke er under oppfølging er det ingenting å foreta seg
@@ -118,6 +118,6 @@ public class OppfolgingAvsluttetService {
                     "Ignorerer melding.", aktorId.get(), avsluttetDato, oppfolgingsStartTidspunkt, oppfolgingsbruker.get().getOppfolgingsperiodeId());
             return;
         }
-            oppfolgingsRepository.slettSisteOppfolgingsPeriode(aktorId);
+            sisteOppfolgingsperiodeRepository.slettSisteOppfolgingsPeriode(aktorId);
     }
 }

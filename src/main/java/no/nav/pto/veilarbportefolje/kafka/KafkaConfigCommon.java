@@ -182,7 +182,7 @@ public class KafkaConfigCommon {
             ManuellStatusService manuellStatusService,
             NyForVeilederService nyForVeilederService,
             OppfolgingPeriodeService oppfolgingPeriodeService,
-            OppfolgingsPeriodeService oppfolgingsPeriodeService,
+            SisteOppfolgingsPeriodeService sisteOppfolgingsPeriodeService,
             OppfolgingsbrukerServiceV2 oppfolgingsbrukerServiceV2,
             PdlBrukerdataKafkaService pdlBrukerdataKafkaService,
             SistLestService sistLestService,
@@ -562,13 +562,13 @@ public class KafkaConfigCommon {
                                 Topic.SISTE_OPPFOLGINGS_PERIODE_V3.topicName,
                                 Deserializers.longDeserializer(),
                                 Deserializers.jsonDeserializer(SisteOppfolgingsperiodeDTO.class),
-                                oppfolgingsPeriodeService::behandleKafkaRecordMedLongKey
+                                sisteOppfolgingsPeriodeService::behandleKafkaRecordMedLongKey
                         );
 
         ConsumerClientOppfolgingsperiode = KafkaConsumerClientBuilder.builder()
                 .withProperties(aivenDefaultConsumerProperties(SISTE_OPPFOLGINGS_PERIODE_CLIENT_ID_CONFIG))
                 .withTopicConfig(SisteOppfolgingsperiodeTopicConfig)
-                .withToggle(kafkaAivenUnleash)
+                .withToggle(() -> !defaultUnleash.isEnabled(KAFKA_SISTE_OPPFOLGINGS_PERIODE_START_KONSUMERING) || kafkaAivenUnleash.get())
                 .build();
 
         List<KafkaConsumerClientBuilder.TopicConfig<?, ?>> allTopicConfigs = new java.util.ArrayList<>();
