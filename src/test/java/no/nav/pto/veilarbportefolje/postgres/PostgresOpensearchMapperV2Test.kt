@@ -62,6 +62,8 @@ class PostgresOpensearchMapperV2Test(
         jdbcTemplate.update("TRUNCATE TABLE ${HENDELSE.TABLE_NAME}")
         jdbcTemplate.update("TRUNCATE TABLE ${ARBEIDSSOEKERREGISTER_DATA.TABLE_NAME}")
         jdbcTemplate.update("TRUNCATE TABLE tiltakshendelse")
+        jdbcTemplate.update("TRUNCATE TABLE oppfolgingsbruker_arena_v2")
+        jdbcTemplate.update("TRUNCATE TABLE ytelse_status_for_bruker")
     }
 
     @Test
@@ -328,6 +330,59 @@ class PostgresOpensearchMapperV2Test(
         postgresOpensearchMapperV2.flettInnData(listOf(bruker))
 
         assertThat(bruker.tiltakshendelse).isNull()
+    }
+
+    @Test
+    fun `flettInnOppfolgingsbrukerArena skal finne kvalifiseringsgruppekode lagret på historisk fnr`() {
+        val fnr = randomFnr().get()
+        val historiskFnr = randomFnr().get()
+        lagreIdenter(fnr, historisk = listOf(historiskFnr))
+        lagreOppfolgingsbrukerArena(historiskFnr, "IKVAL", ZonedDateTime.now())
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr)
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.kvalifiseringsgruppekode).isEqualTo("IKVAL")
+        assertThat(bruker.fnr).isEqualTo(fnr)
+    }
+
+    @Test
+    fun `flettInnOppfolgingsbrukerArena skal beregne aapordinerutlopsdato for BATT`() {
+        val fnr = randomFnr().get()
+        val historiskFnr = randomFnr().get()
+        val aktorId = randomAktorId().get()
+        val endretDato = Timestamp.valueOf(LocalDateTime.of(2025, 1, 8, 12, 0))
+        lagreIdenter(fnr, historisk = listOf(historiskFnr))
+        lagreOppfolgingsbrukerArena(historiskFnr, "BATT", ZonedDateTime.now())
+        jdbcTemplate.update(
+            "INSERT INTO ytelse_status_for_bruker (aktoerid, aapmaxtiduke, antalldagerigjen, endret_dato) VALUES (?, ?, ?, ?)",
+            aktorId, 10, 3, endretDato
+        )
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr, aktoer_id = aktorId)
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.kvalifiseringsgruppekode).isEqualTo("BATT")
+        assertThat(bruker.aapordinerutlopsdato).isEqualTo(LocalDate.of(2025, 3, 20))
+    }
+
+    @Test
+    fun `flettInnOppfolgingsbrukerArena skal sette null når bruker ikke har data`() {
+        val fnr = randomFnr().get()
+        lagreIdenter(fnr)
+
+        val bruker = PortefoljebrukerOpensearchModell(fnr = fnr, aktoer_id = randomAktorId().get())
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.kvalifiseringsgruppekode).isNull()
+        assertThat(bruker.aapordinerutlopsdato).isNull()
+    }
+
+    private fun lagreOppfolgingsbrukerArena(fnr: String, kvalifiseringsgruppekode: String, endretDato: ZonedDateTime) {
+        jdbcTemplate.update(
+            "INSERT INTO oppfolgingsbruker_arena_v2 (fodselsnr, kvalifiseringsgruppekode, endret_dato) VALUES (?, ?, ?)",
+            fnr, kvalifiseringsgruppekode, Timestamp.from(endretDato.toInstant())
+        )
     }
 
     private fun lagreTiltakshendelse(id: UUID, fnr: String, opprettet: LocalDateTime) {

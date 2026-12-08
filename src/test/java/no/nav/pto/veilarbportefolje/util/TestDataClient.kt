@@ -138,7 +138,8 @@ class TestDataClient(
                 ZonedDateTime.now()
             ),
             navKontor,
-            aktoerId
+            aktoerId,
+            listOfNotNull(fnr)
         )
         opensearchTestClient.createUserInOpensearch(aktoerId)
     }
