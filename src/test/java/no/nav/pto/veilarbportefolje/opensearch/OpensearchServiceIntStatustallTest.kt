@@ -6,7 +6,6 @@ import no.nav.common.auth.context.UserRole
 import no.nav.common.types.identer.EnhetId
 import no.nav.common.utils.fn.UnsafeSupplier
 import no.nav.pto.veilarbportefolje.client.VeilarbVeilederClient
-import no.nav.pto.veilarbportefolje.config.FeatureToggle
 import no.nav.pto.veilarbportefolje.domene.Statustall
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
@@ -22,7 +21,6 @@ import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomVeilederId
 import org.assertj.core.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.function.ThrowingSupplier
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
@@ -54,11 +52,10 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
         Mockito.doReturn(veilederePaEnhet).`when`(veilarbVeilederClient)
             .hentVeilederePaaEnhet(EnhetId.of(TEST_ENHET))
 
-        Mockito.doReturn(false).`when`(defaultUnleash).isEnabled(FeatureToggle.BRUK_FILTER_FOR_BRUKERINNSYN_TILGANGER)
     }
 
     @Test
-    fun skal_hente_riktige_statustall_for_veileder_naar_feature_toggle_er_av() {
+    fun skal_hente_riktige_statustall_for_veileder() {
         listOf(
             TEST_VEILEDER_0,
             TEST_VEILEDER_1,
@@ -204,7 +201,7 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
     }
 
     @Test
-    fun skal_hente_riktige_statustall_for_enhet_naar_feature_toggle_er_av() {
+    fun skal_telle_alle_brukere_paa_enhet_uavhengig_av_brukerinnsyn_tilganger() {
         listOf(
             TEST_VEILEDER_0,
             TEST_VEILEDER_1,
@@ -340,25 +337,12 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
         val responsMedBrukerinnsyn: Statustall = authContextHolder.withContext(
             AuthContext(UserRole.INTERN, generateJWT(TEST_VEILEDER_0)),
             UnsafeSupplier {
-                opensearchService.hentStatusTallForEnhetPortefolje(
-                    TEST_ENHET,
-                    BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ
-                )
-            }
-        )
-        val responsUtenBrukerinnsyn: Statustall = authContextHolder.withContext(
-            AuthContext(UserRole.INTERN, generateJWT(TEST_VEILEDER_0)),
-            UnsafeSupplier {
-                opensearchService.hentStatusTallForEnhetPortefolje(
-                    TEST_ENHET,
-                    BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ
-                )
+                opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
             }
         )
 
-        Assertions.assertThat(responsMedBrukerinnsyn.totalt + responsUtenBrukerinnsyn.totalt).isEqualTo(15)
-        Assertions.assertThat(responsMedBrukerinnsyn.venterPaSvarFraNAV + responsUtenBrukerinnsyn.venterPaSvarFraNAV)
-            .isEqualTo(5)
+        Assertions.assertThat(responsMedBrukerinnsyn.totalt).isEqualTo(15)
+        Assertions.assertThat(responsMedBrukerinnsyn.venterPaSvarFraNAV).isEqualTo(5)
     }
 
     @Test
@@ -387,17 +371,9 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
         Mockito.`when`<List<String>>(veilarbVeilederClient.hentVeilederePaaEnhet(ArgumentMatchers.any()))
             .thenReturn(listOf(TEST_VEILEDER_0))
 
-        val statustallForBrukereSomVeilederHarInnsynsrettPaa = opensearchService.hentStatusTallForEnhetPortefolje(
-            TEST_ENHET,
-            BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ
-        )
-        val statustallForBrukereSomVeilederIkkeHarInnsynsrettPaa = opensearchService.hentStatusTallForEnhetPortefolje(
-            TEST_ENHET,
-            BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ
-        )
+        val statustallForBrukereSomVeilederHarInnsynsrettPaa = opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
 
         Assertions.assertThat(statustallForBrukereSomVeilederHarInnsynsrettPaa.ufordelteBrukere).isEqualTo(1)
-        Assertions.assertThat(statustallForBrukereSomVeilederIkkeHarInnsynsrettPaa.ufordelteBrukere).isZero()
     }
 
     @Test
@@ -427,15 +403,7 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
             TEST_VEILEDER_0,
             TEST_ENHET
         )
-        val enhetStatustallForBrukereSomVeilederHarInnsynsrettPaa = opensearchService.hentStatusTallForEnhetPortefolje(
-            TEST_ENHET,
-            BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ
-        )
-        val enhetStatustallForBrukereSomVeilederIkkeHarInnsynsrettPaa =
-            opensearchService.hentStatusTallForEnhetPortefolje(
-                TEST_ENHET,
-                BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ
-            )
+        val enhetStatustallForBrukereSomVeilederHarInnsynsrettPaa = opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
 
         Arrays.stream(StatustallAggregationKey.entries.toTypedArray())
             .forEach { key: StatustallAggregationKey ->
@@ -449,11 +417,6 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
                         key.key
                     )
                 }
-                org.junit.jupiter.api.Assertions.assertDoesNotThrow(ThrowingSupplier {
-                    enhetStatustallForBrukereSomVeilederIkkeHarInnsynsrettPaa.javaClass.getDeclaredField(
-                        key.key
-                    )
-                })
             }
     }
 
