@@ -4,9 +4,9 @@ import no.nav.pto.veilarbportefolje.kafka.KafkaCommonNonKeyedConsumerService
 import org.springframework.stereotype.Service
 
 @Service
-class SisteAktivitetService () : KafkaCommonNonKeyedConsumerService<SisteAktivitetMelding>() {
+class SisteAktivitetService () : KafkaCommonNonKeyedConsumerService<SisteOppfolgingsAktivitetMelding>() {
 
-    public override fun behandleKafkaMeldingLogikk(kafkaRecordValue: SisteAktivitetMelding?) {
+    public override fun behandleKafkaMeldingLogikk(kafkaRecordValue: SisteOppfolgingsAktivitetMelding?) {
         TODO("Not yet implemented")
     }
 }

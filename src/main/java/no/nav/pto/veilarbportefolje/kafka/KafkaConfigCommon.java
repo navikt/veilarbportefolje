@@ -55,8 +55,8 @@ import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14a
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlBrukerdataKafkaService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlResponses.PdlDokument;
-import no.nav.pto.veilarbportefolje.sisteaktivitet.SisteAktivitetMelding;
 import no.nav.pto.veilarbportefolje.sisteaktivitet.SisteAktivitetService;
+import no.nav.pto.veilarbportefolje.sisteaktivitet.SisteOppfolgingsAktivitetMelding;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestKafkaMelding;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestService;
 import no.nav.pto.veilarbportefolje.skjerming.SkjermedePersonerService;
@@ -216,14 +216,14 @@ public class KafkaConfigCommon {
                                         Deserializers.jsonDeserializer(UtdanningsAktivitetDTO.class),
                                         utdanningsAktivitetService::behandleKafkaRecord
                                 ),
-                        new KafkaConsumerClientBuilder.TopicConfig<String, SisteAktivitetMelding>()
+                        new KafkaConsumerClientBuilder.TopicConfig<String, SisteOppfolgingsAktivitetMelding>()
                                 .withLogging()
                                 .withMetrics(prometheusMeterRegistry)
                                 .withStoreOnFailure(consumerRepository)
                                 .withConsumerConfig(
                                         Topic.SISTE_AKTIVITET_TOPIC.topicName,
                                         Deserializers.stringDeserializer(),
-                                        Deserializers.jsonDeserializer(SisteAktivitetMelding.class),
+                                        Deserializers.jsonDeserializer(SisteOppfolgingsAktivitetMelding.class),
                                         sisteAktivitetService::behandleKafkaRecord
                                 ),
                         new KafkaConsumerClientBuilder.TopicConfig<String, GruppeAktivitetDTO>()

@@ -1,14 +1,13 @@
 package no.nav.pto.veilarbportefolje.sisteaktivitet
 
-import java.time.Instant
-
-class SisteAktivitetMelding (
-    val id: Long, //aktor-id
-    val tidspunkt: Instant,
-    val type: MoteEllerSamtalereferatType,
+class SisteOppfolgingsAktivitetMelding (
+    val sisteSamtalereferat: SisteAktivitet,
+    val sisteGjennomforteMote: SisteAktivitet,
+    val nestePlanlagteMote: SisteAktivitet,
 )
 
-enum class MoteEllerSamtalereferatType {
-    MOTE,
-    SAMTALEREFERAT,
-}
+class SisteAktivitet (
+    val tidspunkt: String,
+    val id: String,
+)
+
