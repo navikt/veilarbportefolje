@@ -66,10 +66,10 @@ public class OppfolginsbrukerRepositoryV3Test {
                 )
         );
 
-        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(msg, new NavKontor(msg.nav_kontor()), aktorId);
+        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(msg, new NavKontor(msg.nav_kontor()), aktorId, List.of(fnr));
         assertThat(oppfolgingsbrukerTestRepository.getOppfolgingsBruker(fnr).get()).isEqualTo(msg);
 
-        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(old_msg, new NavKontor(old_msg.nav_kontor()), aktorId);
+        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(old_msg, new NavKontor(old_msg.nav_kontor()), aktorId, List.of(fnr));
         assertThat(oppfolgingsbrukerTestRepository.getOppfolgingsBruker(fnr).get()).isNotEqualTo(old_msg);
     }
 
@@ -86,10 +86,10 @@ public class OppfolginsbrukerRepositoryV3Test {
                 )
         );
 
-        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(msg, new NavKontor(msg.nav_kontor()), aktorId);
+        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(msg, new NavKontor(msg.nav_kontor()), aktorId, List.of(fnr));
         assertThat(oppfolgingsbrukerTestRepository.getOppfolgingsBruker(fnr).get()).isEqualTo(msg);
 
-        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(new_msg, new NavKontor(new_msg.nav_kontor()), aktorId);
+        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(new_msg, new NavKontor(new_msg.nav_kontor()), aktorId, List.of(fnr));
         assertThat(oppfolgingsbrukerTestRepository.getOppfolgingsBruker(fnr).get()).isEqualTo(new_msg);
     }
 
@@ -136,7 +136,8 @@ public class OppfolginsbrukerRepositoryV3Test {
         oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(
                 new OppfolgingsbrukerEntity(aktivFnr, null, null, "0000", null, null, null, now()),
                 new NavKontor("0000"),
-                aktorId);
+                aktorId,
+                List.of(Fnr.of(aktivFnr)));
         skjermingRepository.settSkjerming(Fnr.of(historiskFnr), true);
 
         List<String> utenTilgang = oppfolgingsbrukerRepository.finnSkjulteBrukere(List.of(aktivFnr),
@@ -159,7 +160,8 @@ public class OppfolginsbrukerRepositoryV3Test {
         oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(
                 new OppfolgingsbrukerEntity(aktivFnr, null, null, "0000", null, null, null, now()),
                 new NavKontor("0000"),
-                aktorId);
+                aktorId,
+                List.of(Fnr.of(aktivFnr)));
         skjermingRepository.settSkjerming(Fnr.of(aktivFnr), false);
         skjermingRepository.settSkjerming(Fnr.of(historiskFnr), true);
 
@@ -169,6 +171,69 @@ public class OppfolginsbrukerRepositoryV3Test {
         assertThat(utenTilgang).isEmpty();
     }
 
+    @Test
+    public void skal_slette_rad_paa_historisk_fnr_naar_nyere_melding_lagres_paa_aktivt_fnr() {
+        Fnr aktivFnr = randomFnr();
+        Fnr historiskFnr = randomFnr();
+        lagreIdenterMedHistoriskFnr(aktivFnr, historiskFnr);
+        List<Fnr> alleIdenter = List.of(aktivFnr, historiskFnr);
+
+        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(
+                new OppfolgingsbrukerEntity(historiskFnr.get(), null, null, "1001", null, null, null, now().minusDays(1)),
+                null, aktorId, alleIdenter);
+        OppfolgingsbrukerEntity nyMelding = new OppfolgingsbrukerEntity(aktivFnr.get(), null, null, "1002", null, null, null, now());
+        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(nyMelding, null, aktorId, alleIdenter);
+
+        assertThat(hentLagredeFnr()).containsExactly(aktivFnr.get());
+        assertThat(oppfolgingsbrukerTestRepository.getOppfolgingsBruker(aktivFnr).get()).isEqualTo(nyMelding);
+    }
+
+    @Test
+    public void skal_ikke_lagre_melding_naar_historisk_fnr_har_nyere_endret_dato() {
+        Fnr aktivFnr = randomFnr();
+        Fnr historiskFnr = randomFnr();
+        lagreIdenterMedHistoriskFnr(aktivFnr, historiskFnr);
+        List<Fnr> alleIdenter = List.of(aktivFnr, historiskFnr);
+
+        OppfolgingsbrukerEntity nyesteMelding = new OppfolgingsbrukerEntity(historiskFnr.get(), null, null, "1001", null, null, null, now());
+        oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(nyesteMelding, null, aktorId, alleIdenter);
+        int raderEndret = oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(
+                new OppfolgingsbrukerEntity(aktivFnr.get(), null, null, "1002", null, null, null, now().minusDays(1)),
+                null, aktorId, alleIdenter);
+
+        assertThat(raderEndret).isZero();
+        assertThat(hentLagredeFnr()).containsExactly(historiskFnr.get());
+        assertThat(oppfolgingsbrukerTestRepository.getOppfolgingsBruker(aktivFnr).get()).isEqualTo(nyesteMelding);
+    }
+
+    @Test
+    public void skal_slette_oppfolgingsbruker_paa_alle_identer() {
+        Fnr aktivFnr = randomFnr();
+        Fnr historiskFnr = randomFnr();
+        Fnr annenBruker = randomFnr();
+        db.update("INSERT INTO oppfolgingsbruker_arena_v2 (fodselsnr) VALUES (?), (?), (?)",
+                aktivFnr.get(), historiskFnr.get(), annenBruker.get());
+
+        int raderSlettet = oppfolgingsbrukerRepository.slettOppfolgingsbruker(List.of(aktivFnr, historiskFnr));
+
+        assertThat(raderSlettet).isEqualTo(2);
+        assertThat(hentLagredeFnr()).containsExactly(annenBruker.get());
+    }
+
+    private void lagreIdenterMedHistoriskFnr(Fnr aktivFnr, Fnr historiskFnr) {
+        pdlIdentRepository.upsertIdenter(
+                List.of(
+                        new PDLIdent(aktorId.get(), false, PDLIdent.Gruppe.AKTORID),
+                        new PDLIdent(aktivFnr.get(), false, PDLIdent.Gruppe.FOLKEREGISTERIDENT),
+                        new PDLIdent(historiskFnr.get(), true, PDLIdent.Gruppe.FOLKEREGISTERIDENT)
+                )
+        );
+    }
+
+    private List<String> hentLagredeFnr() {
+        return db.queryForList("SELECT fodselsnr FROM oppfolgingsbruker_arena_v2", String.class);
+    }
+
     private void settSperretAnsatt(String fnr, boolean sperret) {
         lagreIdenter(fnr);
         oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(
@@ -176,7 +241,8 @@ public class OppfolginsbrukerRepositoryV3Test {
                         null,
                         now()),
                 new NavKontor("0000"),
-                aktorId);
+                aktorId,
+                List.of(Fnr.of(fnr)));
         skjermingRepository.settSkjerming(Fnr.of(fnr), sperret);
     }
 

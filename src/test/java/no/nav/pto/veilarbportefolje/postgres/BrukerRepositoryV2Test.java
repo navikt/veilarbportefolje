@@ -69,11 +69,11 @@ public class BrukerRepositoryV2Test {
         oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(
                 new OppfolgingsbrukerEntity(fnr_1.get(), null, null,
                         "9999", null, null,
-                        null, ZonedDateTime.now().minusDays(1)), new NavKontor("0000"), aktorId);
+                        null, ZonedDateTime.now().minusDays(1)), new NavKontor("0000"), aktorId, List.of(fnr_1));
         oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(
                 new OppfolgingsbrukerEntity(fnr_2.get(), null, null,
                         "9999", null, null,
-                        null, ZonedDateTime.now()), new  NavKontor("0000"), aktorId);
+                        null, ZonedDateTime.now()), new  NavKontor("0000"), aktorId, List.of(fnr_2));
         List<PortefoljebrukerOpensearchModell> oppfolgingsBrukers_pre_nyFnrIArena = brukerRepositoryV2.hentPortefoljeBrukereTilOpensearchModell(List.of(aktorId));
 
         List<PDLIdent> oppdaterteIdenter = List.of(
@@ -87,7 +87,7 @@ public class BrukerRepositoryV2Test {
         oppfolgingsbrukerRepositoryV3.leggTilEllerEndreOppfolgingsbruker(
                 new OppfolgingsbrukerEntity(fnr_ny.get(), null, null,
                         "9999", null, null,
-                        null, ZonedDateTime.now()),  new NavKontor("0001"), aktorId);
+                        null, ZonedDateTime.now()),  new NavKontor("0001"), aktorId, List.of(fnr_ny));
         List<PortefoljebrukerOpensearchModell> oppfolgingsBrukers_post_nyFnrIArena = brukerRepositoryV2.hentPortefoljeBrukereTilOpensearchModell(List.of(aktorId));
 
         Assertions.assertThat(oppfolgingsBrukers_pre_nyFnrIArena.size()).isEqualTo(1);

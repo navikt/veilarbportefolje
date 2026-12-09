@@ -12,6 +12,7 @@ public abstract class KafkaCommonNonKeyedConsumerService<T> extends KafkaCommonC
         behandleKafkaMeldingLogikk(kafkaRecord.value());
     }
 
+    @Override
     public void behandleKafkaRecordMedLongKey(ConsumerRecord<Long, T> kafkaRecord) {
         loggKafkaRecordInformasjon(kafkaRecord);
         behandleKafkaMeldingLogikk(kafkaRecord.value());

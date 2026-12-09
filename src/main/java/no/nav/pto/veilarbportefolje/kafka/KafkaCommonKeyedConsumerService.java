@@ -10,5 +10,11 @@ public abstract class KafkaCommonKeyedConsumerService<T> extends KafkaCommonCons
         behandleKafkaRecordLogikk(kafkaRecord.value(), kafkaRecord.key());
     }
 
+    @Override
+    public void behandleKafkaRecordMedLongKey(ConsumerRecord<Long, T> kafkaRecord) {
+        loggKafkaRecordInformasjon(kafkaRecord);
+        behandleKafkaRecordLogikk(kafkaRecord.value(), kafkaRecord.key().toString());
+    }
+
     protected abstract void behandleKafkaRecordLogikk(T kafkaRecordValue, String kafkaKey);
 }

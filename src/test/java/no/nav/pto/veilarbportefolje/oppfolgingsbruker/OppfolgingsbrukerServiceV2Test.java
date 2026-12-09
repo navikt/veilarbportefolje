@@ -3,6 +3,7 @@ package no.nav.pto.veilarbportefolje.oppfolgingsbruker;
 import no.nav.common.types.identer.AktorId;
 import no.nav.common.types.identer.Fnr;
 import no.nav.pto.veilarbportefolje.domene.NavKontor;
+import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent;
 import no.nav.pto.veilarbportefolje.util.DateUtils;
 import no.nav.pto.veilarbportefolje.util.EndToEndTest;
 import no.nav.pto_schema.enums.arena.Formidlingsgruppe;
@@ -15,9 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId;
@@ -105,6 +108,47 @@ public class OppfolgingsbrukerServiceV2Test extends EndToEndTest {
         oppfolginsbrukerService.behandleKafkaMeldingLogikk(kafkaMelding);
         Optional<OppfolgingsbrukerEntity> oppfolgingsBruker = oppfolgingsbrukerTestRepository.getOppfolgingsBruker(fnr);
         assertTrue(oppfolgingsBruker.isPresent());
+    }
+
+    @Test
+    public void skalSletteRadPaaHistoriskFnrNaarMeldingKommerPaaAktivtFnr() {
+        Fnr historiskFnr = randomFnr();
+        lagreIdenterMedHistoriskFnr(historiskFnr);
+        db.update("INSERT INTO oppfolgingsbruker_arena_v2 (fodselsnr, nav_kontor, endret_dato) VALUES (?, '0001', ?)",
+                historiskFnr.get(), Timestamp.from(ZonedDateTime.now().minusDays(1).toInstant()));
+
+        oppfolginsbrukerService.behandleKafkaMeldingLogikk(kafkaMelding(fnr, DateUtils.now()));
+
+        assertThat(hentLagredeFnr()).containsExactly(fnr.get());
+    }
+
+    @Test
+    public void skalSletteOppfolgingsbrukerPaaAlleIdenter() {
+        Fnr historiskFnr = randomFnr();
+        lagreIdenterMedHistoriskFnr(historiskFnr);
+        db.update("INSERT INTO oppfolgingsbruker_arena_v2 (fodselsnr) VALUES (?), (?)", fnr.get(), historiskFnr.get());
+
+        oppfolginsbrukerService.slettOppfolgingsbruker(aktorId, Optional.of(fnr));
+
+        assertThat(hentLagredeFnr()).isEmpty();
+    }
+
+    private void lagreIdenterMedHistoriskFnr(Fnr historiskFnr) {
+        insertOppfolgingsInformasjon(aktorId, fnr);
+        pdlIdentRepository.upsertIdenter(List.of(
+                new PDLIdent(fnr.get(), false, PDLIdent.Gruppe.FOLKEREGISTERIDENT),
+                new PDLIdent(historiskFnr.get(), true, PDLIdent.Gruppe.FOLKEREGISTERIDENT),
+                new PDLIdent(aktorId.get(), false, PDLIdent.Gruppe.AKTORID)));
+    }
+
+    private EndringPaaOppfoelgingsBrukerV2 kafkaMelding(Fnr fnr, ZonedDateTime endretDato) {
+        return EndringPaaOppfoelgingsBrukerV2.builder().fodselsnummer(fnr.get()).formidlingsgruppe(Formidlingsgruppe.ARBS)
+                .oppfolgingsenhet("0002").sistEndretDato(endretDato)
+                .build();
+    }
+
+    private List<String> hentLagredeFnr() {
+        return db.queryForList("SELECT fodselsnr FROM oppfolgingsbruker_arena_v2", String.class);
     }
 
     @Test

@@ -387,7 +387,7 @@ public class AktiviteterOpensearchIntegrasjonTest extends EndToEndTest {
         oppfolgingsbrukerRepository.leggTilEllerEndreOppfolgingsbruker(
                 new OppfolgingsbrukerEntity(fnr.get(), null, null,
                         navKontor.getValue(), null, null,
-                        null, ZonedDateTime.now()), navKontor, aktorId);
+                        null, ZonedDateTime.now()), navKontor, aktorId, List.of(fnr));
         skjermingRepository.settSkjerming(Fnr.of(fnr.get()), true);
     }
 
