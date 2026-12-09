@@ -1,6 +1,8 @@
 package no.nav.pto.veilarbportefolje.config;
 
 import io.getunleash.DefaultUnleash;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import no.nav.common.auth.context.AuthContext;
 import no.nav.common.auth.context.AuthContextHolder;
 import no.nav.common.auth.context.AuthContextHolderThreadLocal;
@@ -246,6 +248,11 @@ public class ApplicationConfigTest {
             OpensearchCountService opensearchCountService
     ) {
         return new OpensearchTestClient(restHighLevelClient, opensearchAdminService, opensearchCountService);
+    }
+
+    @Bean
+    public MeterRegistry meterRegistry() {
+        return new SimpleMeterRegistry();
     }
 
     @Bean

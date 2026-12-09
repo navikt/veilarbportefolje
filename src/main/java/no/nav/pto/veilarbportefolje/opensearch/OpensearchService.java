@@ -1,6 +1,5 @@
 package no.nav.pto.veilarbportefolje.opensearch;
 
-import io.getunleash.DefaultUnleash;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import no.nav.common.json.JsonUtils;
@@ -8,7 +7,6 @@ import no.nav.common.types.identer.EnhetId;
 import no.nav.pto.veilarbportefolje.auth.AuthService;
 import no.nav.pto.veilarbportefolje.auth.BrukerinnsynTilganger;
 import no.nav.pto.veilarbportefolje.client.VeilarbVeilederClient;
-import no.nav.pto.veilarbportefolje.config.FeatureToggle;
 import no.nav.pto.veilarbportefolje.domene.*;
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Filtervalg;
 import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell;
@@ -31,8 +29,6 @@ import java.util.*;
 import static java.lang.Integer.parseInt;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
-import static no.nav.pto.veilarbportefolje.opensearch.BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ;
-import static no.nav.pto.veilarbportefolje.opensearch.BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ;
 import static no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS;
 import static no.nav.pto.veilarbportefolje.postgres.PostgresIdentPrioriteringKt.alleIdenter;
 import static org.opensearch.index.query.QueryBuilders.*;
@@ -43,7 +39,6 @@ public class OpensearchService {
     private static final int HENT_BRUKERE_MED_FNR_BATCH_STORRELSE = 1000;
     private final RestHighLevelClient restHighLevelClient;
     private final VeilarbVeilederClient veilarbVeilederClient;
-    private final DefaultUnleash defaultUnleash;
     private final AuthService authService;
     private final PdlIdentRepository pdlIdentRepository;
     private final OpensearchFilterQueryBuilder filterQueryBuilder = new OpensearchFilterQueryBuilder();
@@ -101,10 +96,6 @@ public class OpensearchService {
 
         BrukerinnsynTilganger brukerinnsynTilganger = authService.hentVeilederBrukerInnsynTilganger();
 
-        if (FeatureToggle.brukFilterForBrukerinnsynTilganger(defaultUnleash)) {
-            filterQueryBuilder.leggTilBrukerinnsynTilgangFilter(boolQuery, brukerinnsynTilganger, BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ);
-        }
-
         sortQueryBuilder.sorterQueryParametere(sorteringsrekkefolge, sorteringsfelt, searchSourceBuilder, filtervalg, brukerinnsynTilganger);
 
         OpensearchResponse response = search(searchSourceBuilder, BRUKERINDEKS_ALIAS, OpensearchResponse.class);
@@ -123,10 +114,6 @@ public class OpensearchService {
                 .must(termQuery("enhet_id", enhetId))
                 .must(termQuery("veileder_id", veilederId));
 
-        if (FeatureToggle.brukFilterForBrukerinnsynTilganger(defaultUnleash)) {
-            filterQueryBuilder.leggTilBrukerinnsynTilgangFilter(veilederOgEnhetQuery, authService.hentVeilederBrukerInnsynTilganger(), BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ);
-        }
-
         SearchSourceBuilder request = filterQueryBuilder.byggStatustallQuery(veilederOgEnhetQuery, emptyList());
 
         StatustallResponse response = search(request, BRUKERINDEKS_ALIAS, StatustallResponse.class);
@@ -134,23 +121,12 @@ public class OpensearchService {
         return new Statustall(buckets);
     }
 
-    public Statustall hentStatusTallForEnhetPortefolje(String enhetId, BrukerinnsynTilgangFilterType brukerinnsynTilgangFilterType) {
-        BrukerinnsynTilganger brukerInnsynTilganger = authService.hentVeilederBrukerInnsynTilganger();
-
-        if ((brukerInnsynTilganger.harAlle() && BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ == brukerinnsynTilgangFilterType) ||
-                (!FeatureToggle.brukFilterForBrukerinnsynTilganger(defaultUnleash) && BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ == brukerinnsynTilgangFilterType)) {
-            return new Statustall();
-        }
-
+    public Statustall hentStatusTallForEnhetPortefolje(String enhetId) {
         List<String> veilederPaaEnhet = veilarbVeilederClient.hentVeilederePaaEnhet(EnhetId.of(enhetId));
 
         BoolQueryBuilder enhetQuery = boolQuery()
                 .must(termQuery("oppfolging", true))
                 .must(termQuery("enhet_id", enhetId));
-
-        if (FeatureToggle.brukFilterForBrukerinnsynTilganger(defaultUnleash)) {
-            filterQueryBuilder.leggTilBrukerinnsynTilgangFilter(enhetQuery, brukerInnsynTilganger, brukerinnsynTilgangFilterType);
-        }
 
         SearchSourceBuilder request = filterQueryBuilder.byggStatustallQuery(enhetQuery, veilederPaaEnhet);
 

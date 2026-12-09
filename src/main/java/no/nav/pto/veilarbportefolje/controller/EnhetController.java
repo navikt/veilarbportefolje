@@ -11,8 +11,10 @@ import no.nav.pto.veilarbportefolje.aktiviteter.v1.TiltakskodeMapping;
 import no.nav.pto.veilarbportefolje.auth.AuthService;
 import no.nav.pto.veilarbportefolje.controller.dto.EnhetPortefoljeStatustallRespons;
 import no.nav.pto.veilarbportefolje.controller.dto.Portefolje;
-import no.nav.pto.veilarbportefolje.domene.*;
 import no.nav.pto.veilarbportefolje.domene.BrukereMedAntall;
+import no.nav.pto.veilarbportefolje.domene.FacetResults;
+import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt;
+import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge;
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Filtervalg;
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchService;
 import no.nav.pto.veilarbportefolje.persononinfo.bosted.BostedService;
@@ -29,8 +31,6 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import static no.nav.common.client.utils.CacheUtils.tryCacheFirst;
-import static no.nav.pto.veilarbportefolje.opensearch.BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ;
-import static no.nav.pto.veilarbportefolje.opensearch.BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ;
 
 @RestController
 @RequiredArgsConstructor
@@ -92,15 +92,12 @@ public class EnhetController {
     }
 
     @GetMapping("/{enhet}/portefolje/statustall")
-    @Operation(summary = "Hent statustall for enhetsportefølje", description = "Henter statustall på enhetsnivå (statistikk for alle brukere under oppfølging tilknyttet enheten), delt opp i brukere som veileder som utfører forespørselen har tilgang til og brukere som veileder ikke har tilgang til å se detaljer om.")
+    @Operation(summary = "Hent statustall for enhetsportefølje", description = "Henter statustall på enhetsnivå (statistikk for alle brukere under oppfølging tilknyttet enheten)).")
     public EnhetPortefoljeStatustallRespons hentEnhetPortefoljeStatustall(@PathVariable String enhet) {
         ValideringsRegler.sjekkEnhet(enhet);
         authService.innloggetVeilederHarTilgangTilEnhet(enhet);
 
-        return new EnhetPortefoljeStatustallRespons(
-                opensearchService.hentStatusTallForEnhetPortefolje(enhet, BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ),
-                opensearchService.hentStatusTallForEnhetPortefolje(enhet, BRUKERE_SOM_VEILEDER_IKKE_HAR_INNSYNSRETT_PÅ)
-        );
+        return new EnhetPortefoljeStatustallRespons(opensearchService.hentStatusTallForEnhetPortefolje(enhet));
     }
 
     @GetMapping("/{enhet}/tiltakstyper")

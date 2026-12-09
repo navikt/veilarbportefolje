@@ -3,6 +3,7 @@ package no.nav.pto.veilarbportefolje.postgres
 import no.nav.common.types.identer.Fnr
 import no.nav.poao_tilgang.client.NorskIdent
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.ArbeidssoekerregisterRepository
+import no.nav.pto.veilarbportefolje.arenapakafka.ytelser.YtelsesStatusRepositoryV2
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.toArbeidssoekerregisteretForOpensearch
 import no.nav.pto.veilarbportefolje.cv.CVRepositoryV2
 import no.nav.pto.veilarbportefolje.domene.HuskelappForBruker
@@ -14,12 +15,14 @@ import no.nav.pto.veilarbportefolje.hendelsesfilter.IngenHendelseForPersonExcept
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
 import no.nav.pto.veilarbportefolje.huskelapp.HuskelappRepository
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
+import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerRepositoryV3
 import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository
 import no.nav.pto.veilarbportefolje.persononinfo.domene.NorskIdentMedHistorikk
 import no.nav.pto.veilarbportefolje.skjerming.SkjermingRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.domene.SykmeldtEntity
 import no.nav.pto.veilarbportefolje.tiltakshendelse.TiltakshendelseRepository
+import no.nav.pto.veilarbportefolje.util.DateUtils
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -39,6 +42,8 @@ class PostgresOpensearchMapperV2(
     private val skjermingRepository: SkjermingRepository,
     private val cvRepositoryV2: CVRepositoryV2,
     private val tiltakshendelseRepository: TiltakshendelseRepository,
+    private val oppfolgingsbrukerRepositoryV3: OppfolgingsbrukerRepositoryV3,
+    private val ytelsesStatusRepositoryV2: YtelsesStatusRepositoryV2,
 ) {
 
     fun flettInnData(brukere: List<PortefoljebrukerOpensearchModell>) {
@@ -51,6 +56,46 @@ class PostgresOpensearchMapperV2(
         flettInnSkjerming(brukere, fnrIdenterPerBruker)
         flettInnCv(brukere, fnrIdenterPerBruker)
         flettInnEldsteTiltakshendelse(brukere, fnrIdenterPerBruker)
+        flettInnOppfolgingsbrukerArena(brukere, fnrIdenterPerBruker)
+    }
+
+    // ARENA DB LENKE: skal fjernes på sikt
+    private fun flettInnOppfolgingsbrukerArena(
+        brukere: List<PortefoljebrukerOpensearchModell>,
+        fnrIdenterPerBruker: Map<NorskIdent, List<NorskIdentMedHistorikk>>
+    ) {
+        val oppfolgingsbrukerPerIdent =
+            oppfolgingsbrukerRepositoryV3.hentOppfolgingsbrukerPerIdent(alleIdenter(fnrIdenterPerBruker))
+
+        val battBrukere = mutableListOf<PortefoljebrukerOpensearchModell>()
+        brukere.forEach { bruker ->
+            val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
+            val oppfolgingsbruker = velgDataForPrioritertIdent(
+                "oppfolgingsbruker_arena",
+                bruker.fnr,
+                identer,
+                oppfolgingsbrukerPerIdent,
+                { it.endret_dato()?.toLocalDateTime() ?: LocalDateTime.MIN }
+            )
+
+            bruker.kvalifiseringsgruppekode = oppfolgingsbruker?.kvalifiseringsgruppekode()
+            bruker.aapordinerutlopsdato = null
+            if (oppfolgingsbruker?.kvalifiseringsgruppekode() == "BATT" && bruker.aktoer_id != null) {
+                battBrukere.add(bruker)
+            }
+        }
+
+        if (battBrukere.isEmpty()) return
+        val aapGrunnlagPerAktorId =
+            ytelsesStatusRepositoryV2.hentAapOrdinerGrunnlagPerAktorId(battBrukere.map { it.aktoer_id })
+        battBrukere.forEach { bruker ->
+            val grunnlag = aapGrunnlagPerAktorId[bruker.aktoer_id] ?: return@forEach
+            bruker.aapordinerutlopsdato = DateUtils.addWeeksToTodayAndGetNthDay(
+                grunnlag.endretDato(),
+                grunnlag.aapmaxtiduke(),
+                grunnlag.antalldagerigjen()
+            )
+        }
     }
 
     // Tiltakshendelser er gyldige uavhengig av hvilken ident de er lagret på, så vi velger eldste på tvers av alle identer.

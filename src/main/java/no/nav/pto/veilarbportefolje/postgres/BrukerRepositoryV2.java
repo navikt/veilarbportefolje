@@ -24,9 +24,7 @@ import java.util.stream.Collectors;
 import static no.nav.common.utils.EnvironmentUtils.isDevelopment;
 import static no.nav.pto.veilarbportefolje.arenapakafka.ytelser.YtelseUtils.konverterDagerTilUker;
 import static no.nav.pto.veilarbportefolje.database.PostgresTable.OPENSEARCHDATA.*;
-import static no.nav.pto.veilarbportefolje.postgres.PostgresUtils.queryForObjectOrNull;
 import static no.nav.pto.veilarbportefolje.util.DateUtils.*;
-import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
 
 @Slf4j
 @Repository
@@ -50,10 +48,7 @@ public class BrukerRepositoryV2 {
                        OPPFOLGING_DATA.OPPFOLGING                               as OPPFOLGING_DATA_OPPFOLGING,
                        OPPFOLGING_DATA.TILDELT_TIDSPUNKT                        as OPPFOLGING_DATA_TILDELT_TIDSPUNKT,
                        AKTIVE_IDENTER.FNR                                       as AKTIVE_IDENTER_FNR,
-                       OPPFOLGINGSBRUKER_ARENA_V2.FODSELSNR                     as OPPFOLGINGSBRUKER_ARENA_V2_FODSELSNR,
                        AO_KONTOR.KONTOR_ID                                      as AO_KONTOR_KONTOR_ID,
-                       OPPFOLGINGSBRUKER_ARENA_V2.KVALIFISERINGSGRUPPEKODE      as OPPFOLGINGSBRUKER_ARENA_V2_KVALIFISERINGSGRUPPEKODE,
-                       OPPFOLGINGSBRUKER_ARENA_V2.ENDRET_DATO                   as OPPFOLGINGSBRUKER_ARENA_V2_ENDRET_DATO,
                        BRUKER_DATA.FOEDSELSDATO                                 as BRUKER_DATA_FOEDSELSDATO,
                        BRUKER_DATA.FORNAVN                                      as BRUKER_DATA_FORNAVN,
                        BRUKER_DATA.ETTERNAVN                                    as BRUKER_DATA_ETTERNAVN,
@@ -84,12 +79,9 @@ public class BrukerRepositoryV2 {
                        YTELSE_STATUS_FOR_BRUKER.AAPUNNTAKDAGERIGJEN             as YTELSE_STATUS_FOR_BRUKER_AAPUNNTAKDAGERIGJEN,
                        YTELSE_STATUS_FOR_BRUKER.DAGPUTLOPUKE                    as YTELSE_STATUS_FOR_BRUKER_DAGPUTLOPUKE,
                        YTELSE_STATUS_FOR_BRUKER.PERMUTLOPUKE                    as YTELSE_STATUS_FOR_BRUKER_PERMUTLOPUKE,
-                       YTELSE_STATUS_FOR_BRUKER.UTLOPSDATO                      as YTELSE_STATUS_FOR_BRUKER_UTLOPSDATO,
-                       YTELSE_STATUS_FOR_BRUKER.ANTALLDAGERIGJEN                as YTELSE_STATUS_FOR_BRUKER_ANTALLDAGERIGJEN,
-                       YTELSE_STATUS_FOR_BRUKER.ENDRET_DATO                     as YTELSE_STATUS_FOR_BRUKER_ENDRET_DATO
+                       YTELSE_STATUS_FOR_BRUKER.UTLOPSDATO                      as YTELSE_STATUS_FOR_BRUKER_UTLOPSDATO
                 from OPPFOLGING_DATA
                          inner join AKTIVE_IDENTER                              on OPPFOLGING_DATA.AKTOERID = AKTIVE_IDENTER.AKTORID
-                         left join OPPFOLGINGSBRUKER_ARENA_V2                   on OPPFOLGINGSBRUKER_ARENA_V2.FODSELSNR = AKTIVE_IDENTER.FNR
                          left join BRUKER_DATA                                  on BRUKER_DATA.FREG_IDENT = AKTIVE_IDENTER.FNR
                          left join DIALOG                                       on DIALOG.AKTOERID = AKTIVE_IDENTER.AKTORID
                          left join UTKAST_14A_STATUS                            on UTKAST_14A_STATUS.AKTOERID = AKTIVE_IDENTER.AKTORID
@@ -105,48 +97,16 @@ public class BrukerRepositoryV2 {
                         if (brukerOpensearchModell.getFnr() == null) {
                             continue; // NB: Dolly brukere kan ha kun aktoerId, dette vil også gjelde personer med kun NPID
                         }
-                        if (rs.getString(OPPFOLGINGSBRUKER_ARENA_V2_FODSELSNR) == null) {
-                            leggTilHistoriskArenaDataHvisTilgjengelig(brukerOpensearchModell);
-                        }
                         result.add(brukerOpensearchModell);
                     }
                     return result;
                 }, params);
     }
 
-    private void leggTilHistoriskArenaDataHvisTilgjengelig(PortefoljebrukerOpensearchModell brukerOpensearchModell) {
-        long startTime = System.currentTimeMillis();
-        PortefoljebrukerOpensearchModell brukerMedHistoriskData = queryForObjectOrNull(() ->
-                db.queryForObject("""
-                        select
-                            FODSELSNR as OPPFOLGINGSBRUKER_ARENA_V2_FODSELSNR,
-                            KVALIFISERINGSGRUPPEKODE as OPPFOLGINGSBRUKER_ARENA_V2_KVALIFISERINGSGRUPPEKODE
-                        from OPPFOLGINGSBRUKER_ARENA_V2
-                        where FODSELSNR in
-                            (select IDENT from BRUKER_IDENTER where PERSON =
-                                (select PERSON from BRUKER_IDENTER where IDENT = ?)
-                            )
-                        order by ENDRET_DATO desc
-                        limit 1
-                        """, (rs, i) -> flettInnOppfolgingsbruker(brukerOpensearchModell, rs), brukerOpensearchModell.getFnr())
-        );
-        long endTime = System.currentTimeMillis();
-        log.info("Ytelse, søkte opp historisk arena data på: {}ms", endTime - startTime);
-        if (brukerMedHistoriskData != null && brukerMedHistoriskData.getEnhet_id() != null) {
-            secureLog.info("Bruker historisk ident i arena for aktor: {}", brukerOpensearchModell.getAktoer_id());
-        }
-    }
-
     @SneakyThrows
     private PortefoljebrukerOpensearchModell mapTilPortefoljebrukerOpensearchModell(ResultSet rs) {
         String fnr = rs.getString(AKTIVE_IDENTER_FNR);
         String utkast14aStatus = rs.getString(UTKAST_14A_STATUS_VEDTAKSTATUS);
-
-        LocalDate aapordinerutlopsdato = null;
-        boolean erSpesieltTilpassetInnsats = (rs.getString(OPPFOLGINGSBRUKER_ARENA_V2_KVALIFISERINGSGRUPPEKODE) != null && rs.getString(OPPFOLGINGSBRUKER_ARENA_V2_KVALIFISERINGSGRUPPEKODE).equals("BATT"));
-        if (erSpesieltTilpassetInnsats) {
-            aapordinerutlopsdato = DateUtils.addWeeksToTodayAndGetNthDay(rs.getTimestamp(YTELSE_STATUS_FOR_BRUKER_ENDRET_DATO), rs.getInt(YTELSE_STATUS_FOR_BRUKER_AAPMAXTIDUKE), rs.getInt(YTELSE_STATUS_FOR_BRUKER_ANTALLDAGERIGJEN));
-        }
 
         PortefoljebrukerOpensearchModell brukerOpensearchModell = new PortefoljebrukerOpensearchModell();
         brukerOpensearchModell.setFnr(fnr);
@@ -170,12 +130,8 @@ public class BrukerRepositoryV2 {
         brukerOpensearchModell.setDagputlopuke(rs.getObject(YTELSE_STATUS_FOR_BRUKER_DAGPUTLOPUKE, Integer.class));
         brukerOpensearchModell.setPermutlopuke(rs.getObject(YTELSE_STATUS_FOR_BRUKER_PERMUTLOPUKE, Integer.class));
         brukerOpensearchModell.setAapmaxtiduke(rs.getObject(YTELSE_STATUS_FOR_BRUKER_AAPMAXTIDUKE, Integer.class));
-        brukerOpensearchModell.setAapordinerutlopsdato(aapordinerutlopsdato);
         brukerOpensearchModell.setAapunntakukerigjen(konverterDagerTilUker(rs.getObject(YTELSE_STATUS_FOR_BRUKER_AAPUNNTAKDAGERIGJEN, Integer.class)));
         brukerOpensearchModell.setEnhet_id(rs.getString(AO_KONTOR_KONTOR_ID));
-
-        // ARENA DB LENKE: skal fjernes på sikt
-        flettInnOppfolgingsbruker(brukerOpensearchModell, rs);
 
         Date foedsels_dato = rs.getDate(BRUKER_DATA_FOEDSELSDATO);
         if (foedsels_dato != null) {
@@ -183,21 +139,6 @@ public class BrukerRepositoryV2 {
         } else if (isDevelopment().orElse(false)) {
             brukerOpensearchModell.setFnr(null); // Midlertidig forsikring for at brukere i q1 aldri har ekte data. Fjernes sammen med toggles, og bruk av inner join for brukerdata
         }
-
-        return brukerOpensearchModell;
-    }
-
-    @SneakyThrows
-    private PortefoljebrukerOpensearchModell flettInnOppfolgingsbruker(PortefoljebrukerOpensearchModell brukerOpensearchModell, ResultSet rs) {
-        String fnr = rs.getString(OPPFOLGINGSBRUKER_ARENA_V2_FODSELSNR);
-        if (fnr == null) {
-            return brukerOpensearchModell;
-        }
-
-        String kvalifiseringsgruppekode = rs.getString(OPPFOLGINGSBRUKER_ARENA_V2_KVALIFISERINGSGRUPPEKODE);
-
-        brukerOpensearchModell.setFnr(fnr);
-        brukerOpensearchModell.setKvalifiseringsgruppekode(kvalifiseringsgruppekode);
 
         return brukerOpensearchModell;
     }
