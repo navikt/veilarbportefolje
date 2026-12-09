@@ -13,16 +13,14 @@ import no.nav.pto.veilarbportefolje.domene.NavKontor;
 import no.nav.pto.veilarbportefolje.ensligforsorger.EnsligeForsorgereService;
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriService;
 import no.nav.pto.veilarbportefolje.huskelapp.HuskelappService;
-import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata;
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer;
 import no.nav.pto.veilarbportefolje.oppfolging.domene.OppfolgingData;
-import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsKontorEndretDTO;
-import no.nav.pto.veilarbportefolje.oppfolging.dto.StartOppfolgingsperiodeDTO;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerRepositoryV3;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerServiceV2;
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlService;
 import no.nav.pto.veilarbportefolje.service.BrukerServiceV2;
+import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeRepository;
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtService;
 import no.nav.pto.veilarbportefolje.tiltakspenger.TiltakspengerService;
 import no.nav.pto.veilarbportefolje.uforetrygd.UforetrygdService;
@@ -76,14 +74,6 @@ public class OppfolgingStartetService {
             // upsertNavKontor, altså oppdatering av den nye ao_kontor-tabellen kalles dypere ned
             startOppfolging(aktorId, oppfolgingStartetDate, navKontor, oppfolgingsperiodeUuid);
         }
-    }
-
-    public void behandleOppfolgingStartetMelding(StartOppfolgingsperiodeDTO oppfolgingDto, KafkaRecordMetadata kafkaMetadata) {
-        sisteOppfolgingsperiodeRepository.oppdaterOppfolgingsperiode(oppfolgingDto, kafkaMetadata);
-    }
-
-    public void behandleOppfolgingsKontorEndretMelding(OppfolgingsKontorEndretDTO oppfolgingDto, KafkaRecordMetadata kafkaMetadata) {
-        sisteOppfolgingsperiodeRepository.oppdaterOppfolgingsKontor(oppfolgingDto, kafkaMetadata);
     }
 
     private void oppdaterEnhetVedKontorbytteHuskelappFargekategori(Fnr fnr, AktorId aktorId, Optional<NavKontor> gammeltNavKontor, NavKontor nyttNavKontor) {

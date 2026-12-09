@@ -13,12 +13,13 @@ import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriService;
 import no.nav.pto.veilarbportefolje.huskelapp.HuskelappService;
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer;
 import no.nav.pto.veilarbportefolje.oppfolging.domene.OppfolgingData;
-import no.nav.pto.veilarbportefolje.oppfolging.dto.SisteOppfolgingsperiodeData;
+import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsperiodeData;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerServiceV2;
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlService;
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringService;
+import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeRepository;
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtService;
 import no.nav.pto.veilarbportefolje.tiltakspenger.TiltakspengerService;
 import no.nav.pto.veilarbportefolje.uforetrygd.UforetrygdService;
@@ -39,7 +40,7 @@ import static no.nav.pto.veilarbportefolje.util.SecureLog.secureLog;
 public class OppfolgingAvsluttetService {
     private final HuskelappService huskelappService;
     private final OppfolgingRepositoryV2 oppfolgingRepositoryV2;
-    private final SisteOppfolgingsPeriodeRepository sisteOppfolgingsperiodeRepository;
+    private final SisteOppfolgingsPeriodeRepository sisteOppfolgingsPeriodeRepository;
     private final CVServiceV2 cvServiceV2;
     private final PdlService pdlService;
     private final OpensearchIndexer opensearchIndexer;
@@ -100,7 +101,7 @@ public class OppfolgingAvsluttetService {
     }
 
     public void behandleAvsluttOppfolgingsperiode(AktorId aktorId, ZonedDateTime avsluttetDato) {
-        Optional<SisteOppfolgingsperiodeData> oppfolgingsbruker = sisteOppfolgingsperiodeRepository.hentOppfolgingData(aktorId);
+        Optional<SisteOppfolgingsperiodeData> oppfolgingsbruker = sisteOppfolgingsPeriodeRepository.hentOppfolgingData(aktorId);
 
         if (oppfolgingsbruker.isEmpty()) {
             // Dersom personen ikke er under oppfølging er det ingenting å foreta seg
@@ -118,6 +119,6 @@ public class OppfolgingAvsluttetService {
                     "Ignorerer melding.", aktorId.get(), avsluttetDato, oppfolgingsStartTidspunkt, oppfolgingsbruker.get().getOppfolgingsperiodeId());
             return;
         }
-            sisteOppfolgingsperiodeRepository.slettSisteOppfolgingsPeriode(aktorId);
+            sisteOppfolgingsPeriodeRepository.slettSisteOppfolgingsPeriode(aktorId);
     }
 }

@@ -1,12 +1,9 @@
-package no.nav.pto.veilarbportefolje.oppfolging
+package no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode
 
 import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
-import no.nav.pto.veilarbportefolje.oppfolging.dto.AvsluttetOppfolgingsperiodeDTO
-import no.nav.pto.veilarbportefolje.oppfolging.dto.KontorDto
-import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsKontorEndretDTO
-import no.nav.pto.veilarbportefolje.oppfolging.dto.SisteEndringsType
-import no.nav.pto.veilarbportefolje.oppfolging.dto.StartOppfolgingsperiodeDTO
+import no.nav.pto.veilarbportefolje.oppfolging.OppfolgingAvsluttetService
+import no.nav.pto.veilarbportefolje.oppfolging.OppfolgingStartetService
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
@@ -15,9 +12,9 @@ import java.time.ZonedDateTime
 import java.util.UUID
 
 class SisteOppfolgingsPeriodeServiceTest {
-    private val oppfolgingStartetService = mock(OppfolgingStartetService::class.java)
+    private val sisteOppfolgingsPeriodeRepository = mock(SisteOppfolgingsPeriodeRepository::class.java)
     private val oppfolgingAvsluttetService = mock(OppfolgingAvsluttetService::class.java)
-    private val service = SisteOppfolgingsPeriodeService(oppfolgingStartetService, oppfolgingAvsluttetService)
+    private val service = SisteOppfolgingsPeriodeService(sisteOppfolgingsPeriodeRepository, oppfolgingAvsluttetService)
 
     @Test
     fun `videresender ny oppfolgingsperiode med metadata`() {
@@ -33,13 +30,13 @@ class SisteOppfolgingsPeriodeServiceTest {
 
         service.behandleKafkaMeldingMedMetadata(melding, metadata)
 
-        verify(oppfolgingStartetService).behandleOppfolgingStartetMelding(melding, metadata)
+        verify(sisteOppfolgingsPeriodeRepository).oppdaterOppfolgingsperiode(melding, metadata)
         verifyNoInteractions(oppfolgingAvsluttetService)
     }
 
     @Test
     fun `videresender endret oppfolgingskontor med metadata`() {
-        val melding = OppfolgingsKontorEndretDTO(
+        val melding = EndreOppfolgingsKontorDTO(
             oppfolgingsperiodeUuid = UUID.randomUUID().toString(),
             sisteEndringsType = SisteEndringsType.ARBEIDSOPPFOLGINGSKONTOR_ENDRET,
             aktorId = "123456",
@@ -51,7 +48,7 @@ class SisteOppfolgingsPeriodeServiceTest {
 
         service.behandleKafkaMeldingMedMetadata(melding, metadata)
 
-        verify(oppfolgingStartetService).behandleOppfolgingsKontorEndretMelding(melding, metadata)
+        verify(sisteOppfolgingsPeriodeRepository).oppdaterOppfolgingsKontor(melding, metadata)
         verifyNoInteractions(oppfolgingAvsluttetService)
     }
 
@@ -75,7 +72,7 @@ class SisteOppfolgingsPeriodeServiceTest {
             AktorId.of(aktorId),
             avsluttetTidspunkt,
         )
-        verifyNoInteractions(oppfolgingStartetService)
+        verifyNoInteractions(sisteOppfolgingsPeriodeRepository)
     }
 
     @Test
@@ -91,7 +88,7 @@ class SisteOppfolgingsPeriodeServiceTest {
 
         service.behandleKafkaMeldingMedMetadata(melding, KafkaRecordMetadata(0, 1L, null))
 
-        verifyNoInteractions(oppfolgingStartetService, oppfolgingAvsluttetService)
+        verifyNoInteractions(sisteOppfolgingsPeriodeRepository, oppfolgingAvsluttetService)
     }
 
     @Test
@@ -108,6 +105,6 @@ class SisteOppfolgingsPeriodeServiceTest {
 
         service.behandleKafkaMeldingMedMetadata(melding, KafkaRecordMetadata(0, 1L, aktorId))
 
-        verifyNoInteractions(oppfolgingStartetService, oppfolgingAvsluttetService)
+        verifyNoInteractions(sisteOppfolgingsPeriodeRepository, oppfolgingAvsluttetService)
     }
 }

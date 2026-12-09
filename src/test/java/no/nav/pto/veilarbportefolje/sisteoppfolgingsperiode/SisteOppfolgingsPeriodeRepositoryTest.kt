@@ -1,14 +1,9 @@
-package no.nav.pto.veilarbportefolje.oppfolging
+package no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode
 
 import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest
-import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGINGSPERIODE_MELDING
+import no.nav.pto.veilarbportefolje.database.PostgresTable
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
-import no.nav.pto.veilarbportefolje.oppfolging.dto.AvsluttetOppfolgingsperiodeDTO
-import no.nav.pto.veilarbportefolje.oppfolging.dto.KontorDto
-import no.nav.pto.veilarbportefolje.oppfolging.dto.OppfolgingsKontorEndretDTO
-import no.nav.pto.veilarbportefolje.oppfolging.dto.SisteEndringsType
-import no.nav.pto.veilarbportefolje.oppfolging.dto.StartOppfolgingsperiodeDTO
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -26,7 +21,7 @@ class SisteOppfolgingsPeriodeRepositoryTest(
 ) {
     @BeforeEach
     fun reset() {
-        jdbcTemplate.update("TRUNCATE TABLE ${SISTE_OPPFOLGINGSPERIODE_MELDING.TABLE_NAME}")
+        jdbcTemplate.update("TRUNCATE TABLE ${PostgresTable.SISTE_OPPFOLGINGSPERIODE_MELDING.TABLE_NAME}")
     }
 
     @Test
@@ -82,8 +77,12 @@ class SisteOppfolgingsPeriodeRepositoryTest(
             kontorNavn = "Ny Kontor Navn"
         )
 
-        repository.oppdaterOppfolgingsperiode(forsteMelding, KafkaRecordMetadata(partition = 0, offset = 1L, key = "forste"))
-        repository.oppdaterOppfolgingsKontor(oppdatertMelding, KafkaRecordMetadata(partition = 1, offset = 2L, key = "andre"))
+        repository.oppdaterOppfolgingsperiode(forsteMelding,
+            KafkaRecordMetadata(partition = 0, offset = 1L, key = "forste")
+        )
+        repository.oppdaterOppfolgingsKontor(oppdatertMelding,
+            KafkaRecordMetadata(partition = 1, offset = 2L, key = "andre")
+        )
 
         val resultat = repository.hentOppfolgingData(AktorId.of(aktorId))
         assertThat(resultat).hasValueSatisfying {
@@ -111,7 +110,7 @@ class SisteOppfolgingsPeriodeRepositoryTest(
         ident: String = "12345678901",
         kontorId: String = "1234",
         kontorNavn: String = "KontorNavn",
-    ) = OppfolgingsKontorEndretDTO(
+    ) = EndreOppfolgingsKontorDTO(
         oppfolgingsperiodeUuid = UUID.randomUUID().toString(),
         sisteEndringsType = SisteEndringsType.ARBEIDSOPPFOLGINGSKONTOR_ENDRET,
         aktorId = aktorId,

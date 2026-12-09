@@ -1,4 +1,4 @@
-package no.nav.pto.veilarbportefolje.oppfolging.dto
+package no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode
 
 import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.Fnr

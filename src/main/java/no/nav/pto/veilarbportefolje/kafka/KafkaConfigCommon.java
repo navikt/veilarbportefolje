@@ -45,7 +45,7 @@ import no.nav.pto.veilarbportefolje.opensearch.MetricsReporter;
 import no.nav.pto.veilarbportefolje.oppfolging.*;
 import no.nav.pto.veilarbportefolje.oppfolging.dto.ManuellStatusDTO;
 import no.nav.pto.veilarbportefolje.oppfolging.dto.NyForVeilederDTO;
-import no.nav.pto.veilarbportefolje.oppfolging.dto.SisteOppfolgingsperiodeDTO;
+import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeDTO;
 import no.nav.pto.veilarbportefolje.oppfolging.dto.VeilederTilordnetDTO;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerServiceV2;
 import no.nav.pto.veilarbportefolje.oppfolgingsperiodeEndret.dto.SisteOppfolgingsperiodeV3Dto;
@@ -55,6 +55,7 @@ import no.nav.pto.veilarbportefolje.persononinfo.PdlBrukerdataKafkaService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlResponses.PdlDokument;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestKafkaMelding;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestService;
+import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeService;
 import no.nav.pto.veilarbportefolje.skjerming.SkjermedePersonerService;
 import no.nav.pto.veilarbportefolje.skjerming.SkjermingDTO;
 import no.nav.pto.veilarbportefolje.skjerming.SkjermingStatusService;
@@ -553,21 +554,21 @@ public class KafkaConfigCommon {
                 .withToggle(() -> !defaultUnleash.isEnabled(KAFKA_ARBEIDSSOEKER_PROFILERING_V3_START_KONSUMERING) || kafkaAivenUnleash.get())
                 .build();
 
-        KafkaConsumerClientBuilder.TopicConfig<Long, SisteOppfolgingsperiodeDTO> SisteOppfolgingsperiodeTopicConfig =
-                new KafkaConsumerClientBuilder.TopicConfig<Long, SisteOppfolgingsperiodeDTO>()
+        KafkaConsumerClientBuilder.TopicConfig<Long, SisteOppfolgingsPeriodeDTO> sisteOppfolgingsPeriodeTopicConfig =
+                new KafkaConsumerClientBuilder.TopicConfig<Long, SisteOppfolgingsPeriodeDTO>()
                         .withLogging()
                         .withMetrics(prometheusMeterRegistry)
                         .withStoreOnFailure(consumerRepository)
                         .withConsumerConfig(
                                 Topic.SISTE_OPPFOLGINGS_PERIODE_V3.topicName,
                                 Deserializers.longDeserializer(),
-                                Deserializers.jsonDeserializer(SisteOppfolgingsperiodeDTO.class),
+                                Deserializers.jsonDeserializer(SisteOppfolgingsPeriodeDTO.class),
                                 sisteOppfolgingsPeriodeService::behandleKafkaRecordMedLongKey
                         );
 
         ConsumerClientOppfolgingsperiode = KafkaConsumerClientBuilder.builder()
                 .withProperties(aivenDefaultConsumerProperties(SISTE_OPPFOLGINGS_PERIODE_CLIENT_ID_CONFIG))
-                .withTopicConfig(SisteOppfolgingsperiodeTopicConfig)
+                .withTopicConfig(sisteOppfolgingsPeriodeTopicConfig)
                 .withToggle(() -> !defaultUnleash.isEnabled(KAFKA_SISTE_OPPFOLGINGS_PERIODE_START_KONSUMERING) || kafkaAivenUnleash.get())
                 .build();
 
@@ -575,7 +576,7 @@ public class KafkaConfigCommon {
         allTopicConfigs.addAll(topicConfigsAiven);
         allTopicConfigs.add(siste14aTopicConfig);
         allTopicConfigs.add(cvTopicConfig);
-        allTopicConfigs.add(SisteOppfolgingsperiodeTopicConfig);
+        allTopicConfigs.add(sisteOppfolgingsPeriodeTopicConfig);
 
         consumerRecordProcessor = KafkaConsumerRecordProcessorBuilder
                 .builder()
