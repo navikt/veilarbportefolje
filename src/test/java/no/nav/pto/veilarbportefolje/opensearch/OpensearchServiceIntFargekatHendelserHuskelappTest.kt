@@ -316,10 +316,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
         )
         Assertions.assertThat(statustallForVeiledar.utgatteVarsel).isEqualTo(2)
 
-        val statustallForEnhet = opensearchService.hentStatusTallForEnhetPortefolje(
-            TEST_ENHET,
-            BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ
-        )
+        val statustallForEnhet = opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
         Assertions.assertThat(statustallForEnhet.utgatteVarsel).isEqualTo(2)
     }
 

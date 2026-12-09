@@ -19,9 +19,10 @@ import java.sql.ResultSet;
 import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 
-import static no.nav.pto.veilarbportefolje.database.PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.ENDRET_DATO;
+import static no.nav.pto.veilarbportefolje.database.PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.*;
 import static no.nav.pto.veilarbportefolje.postgres.PostgresUtils.queryForObjectOrNull;
 import static no.nav.pto.veilarbportefolje.util.DateUtils.toTimestamp;
 import static no.nav.pto.veilarbportefolje.util.DateUtils.toZonedDateTime;
@@ -35,54 +36,55 @@ public class OppfolgingsbrukerRepositoryV3 {
     private final NamedParameterJdbcTemplate dbNamed;
 
     @Transactional
-    public int leggTilEllerEndreOppfolgingsbruker(OppfolgingsbrukerEntity oppfolgingsbruker, NavKontor navKontor, AktorId aktorId) {
+    public int leggTilEllerEndreOppfolgingsbruker(OppfolgingsbrukerEntity oppfolgingsbruker, NavKontor navKontor, AktorId aktorId, List<Fnr> alleFnrIdenter) {
         if (oppfolgingsbruker == null || oppfolgingsbruker.fodselsnr() == null) {
             return 0;
         }
 
-        Optional<ZonedDateTime> sistEndretDato = getEndretDatoForUpdate(Fnr.of(oppfolgingsbruker.fodselsnr()));
+        String fnr = oppfolgingsbruker.fodselsnr();
+        List<Fnr> identer = Stream.concat(alleFnrIdenter.stream(), Stream.of(Fnr.of(fnr)))
+                .map(Fnr::get)
+                .distinct()
+                .map(Fnr::of)
+                .toList();
+
+        Optional<ZonedDateTime> sistEndretDato = getSisteEndretDatoForUpdate(identer);
         if (oppfolgingsbruker.endret_dato() == null || (sistEndretDato.isPresent() && sistEndretDato.get().isAfter(oppfolgingsbruker.endret_dato()))) {
             return 0;
         }
 
+        slettOppfolgingsbruker(identer.stream().filter(ident -> !ident.get().equals(fnr)).toList());
         var rowsChanged = upsert(oppfolgingsbruker);
-        if (navKontor != null) upsertNavKontor(aktorId, Fnr.of(oppfolgingsbruker.fodselsnr()), navKontor);
+        if (navKontor != null) upsertNavKontor(aktorId, Fnr.of(fnr), navKontor);
         return rowsChanged;
     }
 
-    public int slettOppfolgingsbruker(Fnr fnr) {
+    public int slettOppfolgingsbruker(List<Fnr> fnrIdenter) {
+        if (fnrIdenter.isEmpty()) {
+            return 0;
+        }
         return db.update(
-                String.format("DELETE FROM %s WHERE fodselsnr = ?", PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.TABLE_NAME),
-                fnr.get()
+                String.format("DELETE FROM %s WHERE fodselsnr = ANY (?::varchar[])", PostgresTable.OPPFOLGINGSBRUKER_ARENA_V2.TABLE_NAME),
+                fnrListParam(fnrIdenter)
         );
     }
 
-
-    private Optional<ZonedDateTime> getEndretDatoForUpdate(Fnr fnr) {
-        String sql = "SELECT endret_dato FROM oppfolgingsbruker_arena_v2 WHERE fodselsnr = ? for update";
-        return Optional.ofNullable(
-                queryForObjectOrNull(() -> db.queryForObject(sql, this::mapTilZonedDateTime, fnr.get()))
-        );
+    private Optional<ZonedDateTime> getSisteEndretDatoForUpdate(List<Fnr> fnrIdenter) {
+        String sql = "SELECT endret_dato FROM oppfolgingsbruker_arena_v2 WHERE fodselsnr = ANY (?::varchar[]) for update";
+        return db.query(sql, this::mapTilZonedDateTime, fnrListParam(fnrIdenter))
+                .stream()
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
     }
 
-    public void upsertNavKontor(AktorId aktorId, Fnr fnr, NavKontor navKontor) {
-        var params = new MapSqlParameterSource()
-                .addValue("ident", fnr.get())
-                .addValue("navKontor", navKontor.getValue())
-                .addValue("aktorId", aktorId.get());
-        dbNamed.update("""
-                    INSERT INTO ao_kontor (ident, kontor_id, aktorid) VALUES (:ident, :navKontor, :aktorId)
-                    ON CONFLICT (aktorid) DO UPDATE SET ident = EXCLUDED.ident, kontor_id = EXCLUDED.kontor_id, updated_at = CURRENT_TIMESTAMP
-                """, params);
+    private static String fnrListParam(List<Fnr> fnrIdenter) {
+        return identListParam(fnrIdenter.stream().map(Fnr::get).toList());
     }
 
-    public void slettNavKontor(AktorId aktorId) {
-        var params = new MapSqlParameterSource()
-                .addValue("aktorId", aktorId.get());
-        dbNamed.update("""
-                    DELETE FROM ao_kontor WHERE aktorid = :aktorId
-                """, params);
+    private static String identListParam(List<String> identer) {
+        return identer.stream().collect(Collectors.joining(",", "{", "}"));
     }
+
 
     private int upsert(OppfolgingsbrukerEntity oppfolgingsbruker) {
         return db.update("""
@@ -113,6 +115,27 @@ public class OppfolgingsbrukerRepositoryV3 {
         );
     }
 
+    public Map<String, OppfolgingsbrukerEntity> hentOppfolgingsbrukerPerIdent(List<String> fnrs) {
+        if (fnrs.isEmpty()) {
+            return Map.of();
+        }
+        return db.query(
+                        "SELECT * FROM oppfolgingsbruker_arena_v2 WHERE fodselsnr = ANY (?::varchar[])",
+                        (rs, i) -> new OppfolgingsbrukerEntity(
+                                rs.getString(FODSELSNR),
+                                rs.getString(FORMIDLINGSGRUPPEKODE),
+                                toZonedDateTime(rs.getTimestamp(ISERV_FRA_DATO)),
+                                rs.getString(NAV_KONTOR),
+                                rs.getString(KVALIFISERINGSGRUPPEKODE),
+                                rs.getString(RETTIGHETSGRUPPEKODE),
+                                rs.getString(HOVEDMAALKODE),
+                                toZonedDateTime(rs.getTimestamp(ENDRET_DATO))
+                        ),
+                        identListParam(fnrs))
+                .stream()
+                .collect(Collectors.toMap(OppfolgingsbrukerEntity::fodselsnr, entity -> entity));
+    }
+
     @SneakyThrows
     private ZonedDateTime mapTilZonedDateTime(ResultSet rs, int row) {
         return toZonedDateTime(rs.getTimestamp(ENDRET_DATO));
@@ -120,7 +143,7 @@ public class OppfolgingsbrukerRepositoryV3 {
 
     public List<String> finnSkjulteBrukere(List<String> fnrListe, BrukerinnsynTilganger brukerInnsynTilganger) {
         var params = new MapSqlParameterSource();
-        params.addValue("fnrListe", fnrListe.stream().collect(Collectors.joining(",", "{", "}")));
+        params.addValue("fnrListe", identListParam(fnrListe));
         params.addValue("tilgangTilEgenAnsatt", brukerInnsynTilganger.tilgangTilSkjerming());
         params.addValue("tilgangTilAdressebeskyttelseStrengtFortrolig", brukerInnsynTilganger.tilgangTilAdressebeskyttelseStrengtFortrolig());
         params.addValue("tilgangTilAdressebeskyttelseFortrolig", brukerInnsynTilganger.tilgangTilAdressebeskyttelseFortrolig());
@@ -153,6 +176,28 @@ public class OppfolgingsbrukerRepositoryV3 {
                 """, params, String.class);
     }
 
+
+
+    // Nav kontor fra ao_kontor tabell - dette bør flyttes et mer fornuftig sted etterhvert
+    public void upsertNavKontor(AktorId aktorId, Fnr fnr, NavKontor navKontor) {
+        var params = new MapSqlParameterSource()
+                .addValue("ident", fnr.get())
+                .addValue("navKontor", navKontor.getValue())
+                .addValue("aktorId", aktorId.get());
+        dbNamed.update("""
+                    INSERT INTO ao_kontor (ident, kontor_id, aktorid) VALUES (:ident, :navKontor, :aktorId)
+                    ON CONFLICT (aktorid) DO UPDATE SET ident = EXCLUDED.ident, kontor_id = EXCLUDED.kontor_id, updated_at = CURRENT_TIMESTAMP
+                """, params);
+    }
+
+    public void slettNavKontor(AktorId aktorId) {
+        var params = new MapSqlParameterSource()
+                .addValue("aktorId", aktorId.get());
+        dbNamed.update("""
+                    DELETE FROM ao_kontor WHERE aktorid = :aktorId
+                """, params);
+    }
+
     public Optional<NavKontor> hentNavKontor(AktorId aktorId) {
         var sql = """
             SELECT kontor_id FROM ao_kontor
@@ -176,7 +221,7 @@ public class OppfolgingsbrukerRepositoryV3 {
             WHERE aktorid = ANY (:aktorIder::varchar[])
                 """;
         var params = new MapSqlParameterSource()
-                .addValue("aktorIder", aktorIder.stream().map(AktorId::get).collect(Collectors.joining(",", "{", "}")));
+                .addValue("aktorIder", identListParam(aktorIder.stream().map(AktorId::get).toList()));
         Map<AktorId, NavKontor> result = new HashMap<>();
         dbNamed.query(sql, params, rs -> {
             NavKontor navKontor = NavKontor.navKontorOrNull(rs.getString("kontor_id"));

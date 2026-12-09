@@ -1,6 +1,8 @@
 package no.nav.pto.veilarbportefolje.config;
 
 import io.getunleash.DefaultUnleash;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import no.nav.common.auth.context.AuthContext;
 import no.nav.common.auth.context.AuthContextHolder;
 import no.nav.common.auth.context.AuthContextHolderThreadLocal;
@@ -76,6 +78,8 @@ import no.nav.pto.veilarbportefolje.service.BrukerServiceV2;
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringRepositoryV2;
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringService;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestService;
+import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeRepository;
+import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeService;
 import no.nav.pto.veilarbportefolje.skjerming.SkjermedePersonerService;
 import no.nav.pto.veilarbportefolje.skjerming.SkjermingRepository;
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtClient;
@@ -209,7 +213,9 @@ import static org.mockito.Mockito.when;
         VeiledergrupperService.class,
         VeiledergrupperRepository.class,
         MineFilterService.class,
-        MineFilterRepository.class
+        MineFilterRepository.class,
+        SisteOppfolgingsPeriodeService.class,
+        SisteOppfolgingsPeriodeRepository.class
 })
 public class ApplicationConfigTest {
 
@@ -242,6 +248,11 @@ public class ApplicationConfigTest {
             OpensearchCountService opensearchCountService
     ) {
         return new OpensearchTestClient(restHighLevelClient, opensearchAdminService, opensearchCountService);
+    }
+
+    @Bean
+    public MeterRegistry meterRegistry() {
+        return new SimpleMeterRegistry();
     }
 
     @Bean

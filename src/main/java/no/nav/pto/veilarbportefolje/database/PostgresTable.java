@@ -17,10 +17,6 @@ public class PostgresTable {
         // AKTIVE_IDENTER
         public static final String AKTIVE_IDENTER_FNR = "AKTIVE_IDENTER_FNR";
 
-        // OPPFOLGINGSBRUKER_ARENA_V2
-        public static final String OPPFOLGINGSBRUKER_ARENA_V2_FODSELSNR = "OPPFOLGINGSBRUKER_ARENA_V2_FODSELSNR";
-        public static final String OPPFOLGINGSBRUKER_ARENA_V2_KVALIFISERINGSGRUPPEKODE = "OPPFOLGINGSBRUKER_ARENA_V2_KVALIFISERINGSGRUPPEKODE";
-
         // AO_KONTOR
         public static final String AO_KONTOR_KONTOR_ID = "AO_KONTOR_KONTOR_ID";
 
@@ -60,8 +56,6 @@ public class PostgresTable {
         public static final String YTELSE_STATUS_FOR_BRUKER_DAGPUTLOPUKE = "YTELSE_STATUS_FOR_BRUKER_DAGPUTLOPUKE";
         public static final String YTELSE_STATUS_FOR_BRUKER_PERMUTLOPUKE = "YTELSE_STATUS_FOR_BRUKER_PERMUTLOPUKE";
         public static final String YTELSE_STATUS_FOR_BRUKER_UTLOPSDATO = "YTELSE_STATUS_FOR_BRUKER_UTLOPSDATO";
-        public static final String YTELSE_STATUS_FOR_BRUKER_ANTALLDAGERIGJEN = "YTELSE_STATUS_FOR_BRUKER_ANTALLDAGERIGJEN";
-        public static final String YTELSE_STATUS_FOR_BRUKER_ENDRET_DATO = "YTELSE_STATUS_FOR_BRUKER_ENDRET_DATO";
 
     }
 
@@ -88,6 +82,27 @@ public class PostgresTable {
         public static final String STARTDATO = "STARTDATO";
         public static final String TILDELT_TIDSPUNKT = "TILDELT_TIDSPUNKT";
         public static final String OPPFOLGINGSPERIODE_ID = "OPPFOLGINGSPERIODE_ID";
+    }
+
+    public static final class SISTE_OPPFOLGINGSPERIODE_MELDING {
+        private SISTE_OPPFOLGINGSPERIODE_MELDING() { /* no-op */ }
+
+        public static final String TABLE_NAME = "SISTE_OPPFOLGINGSPERIODE_MELDING";
+
+        public static final String AKTOR_ID = "AKTOR_ID";
+        public static final String IDENT = "IDENT";
+        public static final String SISTE_ENDRINGS_TYPE = "SISTE_ENDRINGS_TYPE";
+        public static final String START_TIDSPUNKT = "START_TIDSPUNKT";
+        public static final String SLUTT_TIDSPUNKT = "SLUTT_TIDSPUNKT";
+        public static final String KONTOR_NAVN = "KONTOR_NAVN";
+        public static final String KONTOR_ID = "KONTOR_ID";
+        public static final String OPPFOLGINGSPERIODE_UUID = "OPPFOLGINGSPERIODE_UUID";
+        public static final String PRODUCER_TIMESTAMP = "PRODUCER_TIMESTAMP";
+        public static final String RECORD_OFFSET = "RECORD_OFFSET";
+        public static final String RECORD_PARTITION = "RECORD_PARTITION";
+        public static final String RECORD_KEY = "RECORD_KEY";
+        public static final String RAD_OPPRETTET = "RAD_OPPRETTET";
+        public static final String RAD_OPPDATERT = "RAD_OPPDATERT";
     }
 
     public static final class OPPFOLGINGSBRUKER_ARENA_V2 {

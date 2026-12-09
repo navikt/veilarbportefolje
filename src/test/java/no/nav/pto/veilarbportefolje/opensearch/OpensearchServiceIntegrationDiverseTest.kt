@@ -452,10 +452,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(1)
         Assertions.assertThat(veilederExistsInResponse(LITE_PRIVILEGERT_VEILEDER, response)).isTrue()
 
-        val statustall = opensearchService.hentStatusTallForEnhetPortefolje(
-            TEST_ENHET,
-            BrukerinnsynTilgangFilterType.BRUKERE_SOM_VEILEDER_HAR_INNSYNSRETT_PÅ
-        )
+        val statustall = opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
         Assertions.assertThat(statustall.ufordelteBrukere).isEqualTo(1)
     }
 
