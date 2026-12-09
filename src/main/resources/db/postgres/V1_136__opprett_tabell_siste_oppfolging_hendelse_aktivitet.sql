@@ -4,7 +4,6 @@ CREATE TABLE siste_oppfolging_hendelse_aktivitet
     aktor_id           TEXT NOT NULL,
     tidspunkt          TEXT NOT NULL,
     hendelses_type     TEXT NOT NULL,
-    payload_json       JSONB NOT NULL,
     kafka_key          TEXT NOT NULL,
     kafka_offset       BIGINT NOT NULL,
     kafka_partition    INT NOT NULL,
