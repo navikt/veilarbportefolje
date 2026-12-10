@@ -1,5 +1,6 @@
 package no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet
 
+import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGING_HENDELSE_AKTIVITET
 import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGING_HENDELSE_AKTIVITET.*
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
@@ -11,22 +12,15 @@ import org.springframework.transaction.annotation.Transactional
 class SisteAktivitetRepository(private val db: JdbcTemplate) {
 
     @Transactional
-    fun oppdaterSisteAktivitet(
-        sisteOppfolgingsAktivitetMelding: SisteOppfolgingsAktivitetMelding?,
+    fun  oppdaterSisteAktivitet(
+        aktorId: AktorId,
+        sisteOppfolgingsAktivitetMelding: SisteOppfolgingsAktivitetMelding,
         metadata: KafkaRecordMetadata,
     ) {
-        val kafkaKey = requireNotNull(metadata.key) {
-            "Kafka-siste-aktivitet-melding mangler key."
-        }
 
-        db.update(
-            "DELETE FROM siste_oppfolging_hendelse_aktivitet WHERE aktor_id = ?",
-            kafkaKey,
-        )
-
-        if (sisteOppfolgingsAktivitetMelding == null) {
-            return
-        }
+        //Tabellen skal kun inneholde brukerens siste aktiviteter.
+        //Eksisterende aktiviteter derfor slettes før nye lagres, for å unngå utdaterte data.
+        slettSisteAktivitet(aktorId)
 
         val hendelser = listOf(
             "sisteSamtalereferat" to sisteOppfolgingsAktivitetMelding.sisteSamtalereferat,
@@ -51,14 +45,18 @@ class SisteAktivitetRepository(private val db: JdbcTemplate) {
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                     """.trimIndent(),
                     aktivitet.id,
-                    kafkaKey,
+                    aktorId.get(),
                     aktivitet.tidspunkt,
                     hendelsesType,
-                    kafkaKey,
+                    aktorId.get(),
                     metadata.offset,
                     metadata.partition,
                 )
             }
         }
+    }
+
+    fun slettSisteAktivitet(aktorId: AktorId) {
+        db.update("DELETE FROM $TABLE_NAME WHERE $AKTOR_ID = ?", aktorId.get())
     }
 }

@@ -1,5 +1,6 @@
 package no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet
 
+import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
 import org.assertj.core.api.Assertions.assertThat
@@ -23,6 +24,7 @@ class SisteAktivitetRepositoryTest(
     fun `erstatter tidligere hendelser og lagrer bare hendelser med verdi`() {
         val aktorId = "aktor-123"
         repository.oppdaterSisteAktivitet(
+            AktorId.of(aktorId),
             melding(
                 samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet-samtale"),
                 gjennomforteMote = SisteAktivitet("2026-01-02T10:00:00Z", "aktivitet-gjennomforte"),
@@ -32,6 +34,7 @@ class SisteAktivitetRepositoryTest(
         )
 
         repository.oppdaterSisteAktivitet(
+            AktorId.of(aktorId),
             melding(
                 samtale = null,
                 gjennomforteMote = SisteAktivitet("2026-02-01T10:00:00Z", "aktivitet-ny"),
@@ -65,6 +68,7 @@ class SisteAktivitetRepositoryTest(
         val aktorId = "aktor-456"
 
         repository.oppdaterSisteAktivitet(
+            AktorId.of(aktorId),
             melding(
                 samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet-gammel"),
                 gjennomforteMote = null,
@@ -74,6 +78,7 @@ class SisteAktivitetRepositoryTest(
         )
 
         repository.oppdaterSisteAktivitet(
+            AktorId.of(aktorId),
             melding(samtale = null, gjennomforteMote = null, nesteMote = null),
             KafkaRecordMetadata(partition = 0, offset = 2L, key = aktorId),
         )
@@ -85,6 +90,7 @@ class SisteAktivitetRepositoryTest(
     fun `sletter hendelser ved tombstone`() {
         val aktorId = "aktor-789"
         repository.oppdaterSisteAktivitet(
+            AktorId.of(aktorId),
             melding(
                 samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet"),
                 gjennomforteMote = null,
@@ -93,10 +99,7 @@ class SisteAktivitetRepositoryTest(
             KafkaRecordMetadata(partition = 0, offset = 1L, key = aktorId),
         )
 
-        repository.oppdaterSisteAktivitet(
-            null,
-            KafkaRecordMetadata(partition = 0, offset = 2L, key = aktorId),
-        )
+        repository.slettSisteAktivitet(AktorId.of(aktorId))
 
         assertThat(antallRader(aktorId)).isZero()
     }
