@@ -435,7 +435,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
             barnUnder18AarAlder = listOf("1-5")
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -494,7 +494,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
             barnUnder18AarAlder = listOf("1-5")
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,

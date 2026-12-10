@@ -4,7 +4,6 @@ import no.nav.common.types.identer.Fnr
 import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
 import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
-import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
@@ -103,7 +102,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
             ferdigfilterListe = listOf(Brukerstatus.UNDER_VURDERING)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -163,7 +162,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
         )
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == 2 }
 
-        val respons = opensearchService.hentBrukere(
+        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -175,10 +174,10 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
             null
         )
         Assertions.assertThat(respons.antall).isEqualTo(1)
-        val brukerFraOpenSearch: PortefoljebrukerFrontendModell = respons.brukere.first()
+        val brukerFraOpenSearch = respons.brukere.first()
         Assertions.assertThat(brukerFraOpenSearch.fnr).isEqualTo(brukerMedSiste14aVedtakFnr.get())
-        Assertions.assertThat(brukerFraOpenSearch.aktoerid).isEqualTo(brukerMedSiste14aVedtakAktorId.get())
-        val brukerFraOpenSearchGjeldendeVedtak14a = brukerFraOpenSearch.vedtak14a.gjeldendeVedtak14a
+        Assertions.assertThat(brukerFraOpenSearch.aktoer_id).isEqualTo(brukerMedSiste14aVedtakAktorId.get())
+        val brukerFraOpenSearchGjeldendeVedtak14a = brukerFraOpenSearch.gjeldendeVedtak14a
         Assertions.assertThat(brukerFraOpenSearchGjeldendeVedtak14a).isNotNull()
         Assertions.assertThat(brukerFraOpenSearchGjeldendeVedtak14a?.innsatsgruppe).isEqualTo(innsatsgruppe)
         Assertions.assertThat(brukerFraOpenSearchGjeldendeVedtak14a?.hovedmal).isEqualTo(hovedmal)
@@ -225,7 +224,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
         )
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == 2 }
 
-        val respons = opensearchService.hentBrukere(
+        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -237,11 +236,11 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
             null
         )
         Assertions.assertThat(respons.antall).isEqualTo(1)
-        val brukerFraOpenSearch: PortefoljebrukerFrontendModell = respons.brukere.first()
+        val brukerFraOpenSearch = respons.brukere.first()
         Assertions.assertThat(brukerFraOpenSearch.fnr).isEqualTo(brukerUtenSiste14aVedtakFnr.get())
-        Assertions.assertThat(brukerFraOpenSearch.aktoerid)
+        Assertions.assertThat(brukerFraOpenSearch.aktoer_id)
             .isEqualTo(brukerUtenSiste14aVedtakAktorId.get())
-        val brukerFraOpenSearchGjeldendeVedtak14a = brukerFraOpenSearch.vedtak14a.gjeldendeVedtak14a
+        val brukerFraOpenSearchGjeldendeVedtak14a = brukerFraOpenSearch.gjeldendeVedtak14a
         Assertions.assertThat(brukerFraOpenSearchGjeldendeVedtak14a).isNull()
     }
 
@@ -285,7 +284,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
         )
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == 2 }
 
-        val respons = opensearchService.hentBrukere(
+        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -362,7 +361,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
                 )
         )
 
-        val respons = opensearchService.hentBrukere(
+        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -467,7 +466,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
                 )
         )
 
-        val respons = opensearchService.hentBrukere(
+        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,

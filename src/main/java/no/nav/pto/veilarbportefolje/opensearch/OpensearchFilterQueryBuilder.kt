@@ -3,6 +3,7 @@ package no.nav.pto.veilarbportefolje.opensearch
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.JobbSituasjonBeskrivelse
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.inkludereSituasjonerFraBadeVeilarbregistreringOgArbeidssoekerregistrering
 import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
+import no.nav.pto.veilarbportefolje.auth.BrukerinnsynTilganger
 import no.nav.pto.veilarbportefolje.domene.YtelseMapping
 import no.nav.pto.veilarbportefolje.domene.filtervalg.*
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriVerdi
@@ -87,7 +88,26 @@ class OpensearchFilterQueryBuilder {
         private val log: Logger = LoggerFactory.getLogger(OpensearchFilterQueryBuilder::class.java)
     }
 
-    fun leggTilBarnFilter(
+    fun leggTilBarnUnder18AarFilter(
+        boolQuery: BoolQueryBuilder,
+        filtervalg: Filtervalg,
+        brukerinnsynTilganger: BrukerinnsynTilganger
+    ) {
+        val harTilgangKode6 = brukerinnsynTilganger.tilgangTilAdressebeskyttelseStrengtFortrolig()
+        val harTilgangKode7 = brukerinnsynTilganger.tilgangTilAdressebeskyttelseFortrolig()
+
+        when {
+            filtervalg.barnUnder18AarAlder.isNotEmpty() -> {
+                val (fraAlder, tilAlder) = filtervalg.barnUnder18AarAlder.first().split("-").map { it.toInt() }
+                leggTilBarnAlderFilter(boolQuery, harTilgangKode6, harTilgangKode7, fraAlder, tilAlder)
+            }
+
+            filtervalg.barnUnder18Aar.isNotEmpty() ->
+                leggTilBarnFilter(filtervalg, boolQuery, harTilgangKode6, harTilgangKode7)
+        }
+    }
+
+    private fun leggTilBarnFilter(
         filtervalg: Filtervalg,
         boolQuery: BoolQueryBuilder,
         harTilgangKode6: Boolean,
@@ -112,7 +132,7 @@ class OpensearchFilterQueryBuilder {
         }
     }
 
-    fun leggTilBarnAlderFilter(
+    private fun leggTilBarnAlderFilter(
         boolQuery: BoolQueryBuilder,
         harTilgangKode6: Boolean,
         harTilgangKode7: Boolean,

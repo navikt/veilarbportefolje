@@ -80,7 +80,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             ytelseAapArena = listOf(YtelseAapArena.HAR_AAP_ORDINAR, YtelseAapArena.HAR_AAP_UNNTAK)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -127,7 +127,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             ytelseAapKelvin = listOf(YtelseAapKelvin.HAR_AAP)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -173,7 +173,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             ytelseTiltakspenger = listOf(YtelseTiltakspenger.HAR_TILTAKSPENGER)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -220,7 +220,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             ytelseTiltakspengerArena = listOf(YtelseTiltakspengerArena.HAR_TILTAKSPENGER)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -322,7 +322,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             )
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -405,7 +405,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             )
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -458,7 +458,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             ytelseUngdomsprogram = listOf(YtelseUngdomsprogram.HAR_UNGDOMSPROGRAMYTELSE)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -504,7 +504,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             ytelseUforetrygd = listOf(YtelseUforetrygd.HAR_UFORETRYGD)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -591,7 +591,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             ingenYtelser = listOf(IngenYtelser.HAR_INGEN_YTELSER)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,

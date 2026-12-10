@@ -7,6 +7,7 @@ import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetAvansertFilterver
 import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetFilterverdier
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
 import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell
+import no.nav.pto.veilarbportefolje.opensearch.domene.OpensearchBrukereMedAntall
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
@@ -82,7 +83,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
 
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
 
-        val brukereMedAntall = opensearchService.hentBrukere(
+        val brukereMedAntall = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -182,7 +183,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
 
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -245,7 +246,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         val filtervalgFornavnEtternavn = getFiltervalgDefaults().copy(
             navnEllerFnrQuery = "Ola Nordmann"
         )
-        val responseFornavnEtternavn = opensearchService.hentBrukere(
+        val responseFornavnEtternavn = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -262,7 +263,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         val filtervalgEtternavnFornavn = getFiltervalgDefaults().copy(
             navnEllerFnrQuery = "Nordmann Ola"
         )
-        val responseEtternavnFornavn = opensearchService.hentBrukere(
+        val responseEtternavnFornavn = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -316,7 +317,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         val filtervalg = getFiltervalgDefaults().copy(
             ferdigfilterListe = listOf(Brukerstatus.UFORDELTE_BRUKERE)
         )
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -392,7 +393,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
 
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -437,7 +438,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
 
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(LITE_PRIVILEGERT_VEILEDER),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -450,7 +451,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         )
 
         Assertions.assertThat(response.antall).isEqualTo(1)
-        Assertions.assertThat(veilederExistsInResponse(LITE_PRIVILEGERT_VEILEDER, response)).isTrue()
+        Assertions.assertThat(response.brukere.map { it.veileder_id }).containsExactly(LITE_PRIVILEGERT_VEILEDER)
 
         val statustall = opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
         Assertions.assertThat(statustall.ufordelteBrukere).isEqualTo(1)
@@ -495,7 +496,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             aktiviteter = mapOf(AktivitetFilterverdier.SOKEAVTALE to AktivitetAvansertFilterverdier.JA)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -547,7 +548,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             aktiviteter = mapOf(AktivitetFilterverdier.SOKEAVTALE to AktivitetAvansertFilterverdier.NEI)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -601,7 +602,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             aktiviteter = mapOf(AktivitetFilterverdier.TILTAK to AktivitetAvansertFilterverdier.JA)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -657,7 +658,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             aktiviteter = mapOf(AktivitetFilterverdier.TILTAK to AktivitetAvansertFilterverdier.NEI)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -676,13 +677,8 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
 
 
 
-    private fun veilederExistsInResponse(veilederId: String, brukere: BrukereMedAntall): Boolean {
-        return brukere.brukere.stream()
-            .anyMatch { bruker: PortefoljebrukerFrontendModell -> veilederId == bruker.veilederId }
-    }
-
-    private fun userExistsInResponse(bruker: PortefoljebrukerOpensearchModell, brukere: BrukereMedAntall): Boolean {
-        return brukere.brukere.stream().anyMatch { b: PortefoljebrukerFrontendModell -> bruker.fnr == b.fnr }
+    private fun userExistsInResponse(bruker: PortefoljebrukerOpensearchModell, brukere: OpensearchBrukereMedAntall): Boolean {
+        return brukere.brukere.any { bruker.fnr == it.fnr }
     }
 
     private fun facetResultCountForVeileder(testVeileder1: String, portefoljestorrelser: FacetResults): Long {

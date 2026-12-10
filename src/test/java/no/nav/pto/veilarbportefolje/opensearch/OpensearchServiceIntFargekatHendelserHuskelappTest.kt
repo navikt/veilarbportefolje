@@ -2,12 +2,10 @@ package no.nav.pto.veilarbportefolje.opensearch
 
 import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.Fnr
-import no.nav.pto.veilarbportefolje.domene.BrukereMedAntall
 import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
 import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
-import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriVerdi
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
 import no.nav.pto.veilarbportefolje.hendelsesfilter.genererRandomHendelse
@@ -15,7 +13,6 @@ import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALI
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakshendelse
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakstype
-import no.nav.pto.veilarbportefolje.util.BrukerComparator
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
 import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
@@ -122,7 +119,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
             )
         )
 
-        var response: BrukereMedAntall = opensearchService.hentBrukere(
+        var response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -134,13 +131,13 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
 
         Assertions.assertThat(response.antall).isEqualTo(3)
         org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().map { obj: PortefoljebrukerFrontendModell -> obj.fnr }.toList()
+            response.brukere.map { it.fnr }
                 .containsAll(
                     listOf(bruker2.fnr, bruker3.fnr, bruker4.fnr)
                 )
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -154,7 +151,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
 
         Assertions.assertThat(response.antall).isEqualTo(2)
         org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().map { obj: PortefoljebrukerFrontendModell -> obj.fnr }.toList()
+            response.brukere.map { it.fnr }
                 .containsAll(
                     listOf(bruker5.fnr, bruker6.fnr)
                 )
@@ -225,7 +222,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
         skrivBrukereTilTestindeks(brukere)
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -236,11 +233,9 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
             null,
             null
         )
-        val sorterteBrukere = response.brukere.stream().sorted(BrukerComparator()).toList()
-
         Assertions.assertThat(response.antall).isEqualTo(2)
-        Assertions.assertThat(sorterteBrukere[0].fnr).isEqualTo(bruker2Fnr.toString())
-        Assertions.assertThat(sorterteBrukere[1].fnr).isEqualTo(bruker3Fnr.toString())
+        Assertions.assertThat(response.brukere.map { it.fnr })
+            .containsExactlyInAnyOrder(bruker2Fnr.toString(), bruker3Fnr.toString())
 
         val statustall = opensearchService.hentStatustallForVeilederPortefolje(
             TEST_VEILEDER_0,
@@ -295,7 +290,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
             ferdigfilterListe = listOf(Brukerstatus.UTGATTE_VARSEL)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -304,11 +299,9 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
             null,
             null
         )
-        val sorterteBrukere = response.brukere.stream().sorted(BrukerComparator()).toList()
-
         Assertions.assertThat(response.antall).isEqualTo(2)
-        Assertions.assertThat(sorterteBrukere[0].fnr).isEqualTo(oppfolgingsBruker2Fnr.toString())
-        Assertions.assertThat(sorterteBrukere[1].fnr).isEqualTo(oppfolgingsBruker3Fnr.toString())
+        Assertions.assertThat(response.brukere.map { it.fnr })
+            .containsExactlyInAnyOrder(oppfolgingsBruker2Fnr.toString(), oppfolgingsBruker3Fnr.toString())
 
         val statustallForVeiledar = opensearchService.hentStatustallForVeilederPortefolje(
             TEST_VEILEDER_0,
@@ -370,7 +363,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
             ferdigfilterListe = listOf(Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV)
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -383,9 +376,9 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
 
         // Then
         Assertions.assertThat(response.antall).isEqualTo(2)
-        Assertions.assertThat(response.brukere.map { it.aktoerid })
+        Assertions.assertThat(response.brukere.map { it.aktoer_id })
             .containsExactlyInAnyOrder(bruker1.aktoer_id, bruker2.aktoer_id)
-        Assertions.assertThat(response.brukere.map { it.hendelse?.beskrivelse })
+        Assertions.assertThat(response.brukere.map { it.hendelser?.get(Kategori.SAMTYKKE_TIL_CVDELING)?.beskrivelse })
             .containsExactlyInAnyOrder(cvKanDelesBruker1.beskrivelse, cvKanDelesBruker2.beskrivelse)
         Assertions.assertThat(statustall.cvKanDelesStillingFraNav).isEqualTo(2)
     }

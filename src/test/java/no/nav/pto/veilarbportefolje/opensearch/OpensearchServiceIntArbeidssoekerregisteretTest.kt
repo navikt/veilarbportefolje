@@ -74,7 +74,7 @@ class OpensearchServiceIntArbeidssoekerregisteretTest @Autowired constructor(
     private fun hentBrukere(
         filter: ArbeidssokerregisteretFilter? = null
     ): List<String?> =
-        opensearchService.hentBrukere(
+        opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,

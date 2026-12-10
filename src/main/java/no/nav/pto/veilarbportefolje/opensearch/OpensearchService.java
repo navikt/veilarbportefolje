@@ -26,7 +26,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 
-import static java.lang.Integer.parseInt;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
 import static no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS;
@@ -37,6 +36,10 @@ import static org.opensearch.index.query.QueryBuilders.*;
 @RequiredArgsConstructor
 public class OpensearchService {
     private static final int HENT_BRUKERE_MED_FNR_BATCH_STORRELSE = 1000;
+    private static final String ENHET_ID = DatafeltKeys.Oppfolging.INSTANCE.getENHET_ID();
+    private static final String OPPFOLGING = DatafeltKeys.Oppfolging.INSTANCE.getOPPFOLGING();
+    private static final String VEILEDER_ID = DatafeltKeys.Oppfolging.INSTANCE.getVEILEDER_ID();
+    private static final String FNR_RAW = DatafeltKeys.raw(DatafeltKeys.Personalia.INSTANCE.getFNR());
     private final RestHighLevelClient restHighLevelClient;
     private final VeilarbVeilederClient veilarbVeilederClient;
     private final AuthService authService;
@@ -45,6 +48,35 @@ public class OpensearchService {
     private final OpensearchSortQueryBuilder sortQueryBuilder = new OpensearchSortQueryBuilder();
 
     public BrukereMedAntall hentBrukere(
+            String enhetId,
+            Optional<String> veilederIdent,
+            Sorteringsrekkefolge sorteringsrekkefolge,
+            Sorteringsfelt sorteringsfelt,
+            Filtervalg filtervalg,
+            Integer fra,
+            Integer antall
+    ) {
+        Portefoljesok sok = sokEtterBrukere(enhetId, veilederIdent, sorteringsrekkefolge, sorteringsfelt, filtervalg, fra, antall);
+
+        List<PortefoljebrukerFrontendModell> brukere = sok.resultat().brukere().stream()
+                .map(bruker -> mapPortefoljebrukerFraOpensearchModellTilFrontendModell(bruker, sok.veiledereMedTilgangTilEnhet(), filtervalg, sok.brukerinnsynTilganger()))
+                .collect(toList());
+        return new BrukereMedAntall(sok.resultat().antall(), brukere);
+    }
+
+    OpensearchBrukereMedAntall hentUsensurerteBrukereFraIndeks(
+            String enhetId,
+            Optional<String> veilederIdent,
+            Sorteringsrekkefolge sorteringsrekkefolge,
+            Sorteringsfelt sorteringsfelt,
+            Filtervalg filtervalg,
+            Integer fra,
+            Integer antall
+    ) {
+        return sokEtterBrukere(enhetId, veilederIdent, sorteringsrekkefolge, sorteringsfelt, filtervalg, fra, antall).resultat();
+    }
+
+    private Portefoljesok sokEtterBrukere(
             String enhetId,
             Optional<String> veilederIdent,
             Sorteringsrekkefolge sorteringsrekkefolge,
@@ -63,17 +95,16 @@ public class OpensearchService {
 
         BoolQueryBuilder boolQuery = boolQuery();
 
-        // TODO - her bør vi bytte til named variables som for andre ting
-        boolQuery.must(matchQuery("enhet_id", enhetId));
-
-        boolQuery.must(matchQuery("oppfolging", true));
+        boolQuery.must(matchQuery(ENHET_ID, enhetId));
+        boolQuery.must(matchQuery(OPPFOLGING, true));
 
         boolean kallesFraMinOversikt = veilederIdent.isPresent() && StringUtils.isNotBlank(veilederIdent.get());
         if (kallesFraMinOversikt) {
-            boolQuery.filter(termQuery("veileder_id", veilederIdent.get()));
+            boolQuery.filter(termQuery(VEILEDER_ID, veilederIdent.get()));
         }
 
         List<String> veiledereMedTilgangTilEnhet = veilarbVeilederClient.hentVeilederePaaEnhet(EnhetId.of(enhetId));
+        BrukerinnsynTilganger brukerinnsynTilganger = authService.hentVeilederBrukerInnsynTilganger();
 
         if (filtervalg.harAktiveFilter()) {
             filtervalg.getFerdigfilterListe().forEach(
@@ -81,40 +112,32 @@ public class OpensearchService {
             );
 
             filterQueryBuilder.leggTilManuelleFilter(boolQuery, filtervalg);
-        }
-
-        if (filtervalg.harBarnUnder18AarFilter()) {
-            if (!filtervalg.getBarnUnder18AarAlder().isEmpty()) {
-                String[] fraTilAlder = filtervalg.getBarnUnder18AarAlder().getFirst().split("-");
-                int fraAlder = parseInt(fraTilAlder[0]);
-                int tilAlder = parseInt(fraTilAlder[1]);
-                filterQueryBuilder.leggTilBarnAlderFilter(boolQuery, authService.harVeilederTilgangTilKode6(), authService.harVeilederTilgangTilKode7(), fraAlder, tilAlder);
-            } else if (!filtervalg.getBarnUnder18Aar().isEmpty()) {
-                filterQueryBuilder.leggTilBarnFilter(filtervalg, boolQuery, authService.harVeilederTilgangTilKode6(), authService.harVeilederTilgangTilKode7());
-            }
+            filterQueryBuilder.leggTilBarnUnder18AarFilter(boolQuery, filtervalg, brukerinnsynTilganger);
         }
 
         searchSourceBuilder.query(boolQuery);
-
-        BrukerinnsynTilganger brukerinnsynTilganger = authService.hentVeilederBrukerInnsynTilganger();
-
         sortQueryBuilder.sorterQueryParametere(sorteringsrekkefolge, sorteringsfelt, searchSourceBuilder, filtervalg, brukerinnsynTilganger);
 
         OpensearchResponse response = search(searchSourceBuilder, BRUKERINDEKS_ALIAS, OpensearchResponse.class);
-        int totalHits = response.hits().getTotal().getValue();
-
-        List<PortefoljebrukerFrontendModell> brukere = response.hits().getHits().stream()
+        List<PortefoljebrukerOpensearchModell> brukere = response.hits().getHits().stream()
                 .map(Hit::get_source)
-                .map(oppfolgingsBruker -> mapPortefoljebrukerFraOpensearchModellTilFrontendModell(oppfolgingsBruker, veiledereMedTilgangTilEnhet, filtervalg, brukerinnsynTilganger))
-                .collect(toList());
-        return new BrukereMedAntall(totalHits, brukere);
+                .toList();
+        var resultat = new OpensearchBrukereMedAntall(response.hits().getTotal().getValue(), brukere);
+        return new Portefoljesok(resultat, veiledereMedTilgangTilEnhet, brukerinnsynTilganger);
+    }
+
+    private record Portefoljesok(
+            OpensearchBrukereMedAntall resultat,
+            List<String> veiledereMedTilgangTilEnhet,
+            BrukerinnsynTilganger brukerinnsynTilganger
+    ) {
     }
 
     public Statustall hentStatustallForVeilederPortefolje(String veilederId, String enhetId) {
         BoolQueryBuilder veilederOgEnhetQuery = boolQuery()
-                .must(termQuery("oppfolging", true))
-                .must(termQuery("enhet_id", enhetId))
-                .must(termQuery("veileder_id", veilederId));
+                .must(termQuery(OPPFOLGING, true))
+                .must(termQuery(ENHET_ID, enhetId))
+                .must(termQuery(VEILEDER_ID, veilederId));
 
         SearchSourceBuilder request = filterQueryBuilder.byggStatustallQuery(veilederOgEnhetQuery, emptyList());
 
@@ -127,8 +150,8 @@ public class OpensearchService {
         List<String> veilederPaaEnhet = veilarbVeilederClient.hentVeilederePaaEnhet(EnhetId.of(enhetId));
 
         BoolQueryBuilder enhetQuery = boolQuery()
-                .must(termQuery("oppfolging", true))
-                .must(termQuery("enhet_id", enhetId));
+                .must(termQuery(OPPFOLGING, true))
+                .must(termQuery(ENHET_ID, enhetId));
 
         SearchSourceBuilder request = filterQueryBuilder.byggStatustallQuery(enhetQuery, veilederPaaEnhet);
 
@@ -173,7 +196,7 @@ public class OpensearchService {
             List<String> batch = fnrListe.subList(fra, Math.min(fra + HENT_BRUKERE_MED_FNR_BATCH_STORRELSE, fnrListe.size()));
 
             BoolQueryBuilder boolQuery = boolQuery()
-                    .filter(termsQuery("fnr.raw", batch));
+                    .filter(termsQuery(FNR_RAW, batch));
 
             SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder()
                     .query(boolQuery)

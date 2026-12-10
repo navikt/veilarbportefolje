@@ -90,7 +90,7 @@ class OpensearchServiceIntSykmeldtTest @Autowired constructor(
     private fun hentSykmeldte(
         filter: List<Sykmeldt> = Sykmeldt.entries
     ): List<String?> =
-        opensearchService.hentBrukere(
+        opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,

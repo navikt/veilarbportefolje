@@ -5,7 +5,6 @@ import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
 import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.Statsborgerskap
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
-import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
@@ -63,7 +62,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
 
         OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -110,7 +109,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             kjonn = Kjonn.K
         )
 
-        val response = opensearchService.hentBrukere(
+        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
@@ -188,7 +187,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             tolkebehov = listOf("TALESPRAAKTOLK")
         )
 
-        var response = opensearchService.hentBrukere(
+        var response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -201,12 +200,12 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(2)
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .filter { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.talespraaktolk == tolkesprakJapansk }
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
+                .filter { x -> x.talespraaktolk == tolkesprakJapansk }
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .filter { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.talespraaktolk == tolkesprakSvensk }
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
+                .filter { x -> x.talespraaktolk == tolkesprakSvensk }
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
 
 
         /* Skal hente alle med tegnspråktolk */
@@ -214,7 +213,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             tolkebehov = listOf("TEGNSPRAAKTOLK")
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -226,12 +225,12 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(2)
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .filter { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.tegnspraaktolk == tolkesprakSvensk }
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
+                .filter { x -> x.tegnspraaktolk == tolkesprakSvensk }
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .filter { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.tegnspraaktolk == tolkesprakNorsk }
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTegnspraktolkBehovSistOppdatert })
+                .filter { x -> x.tegnspraaktolk == tolkesprakNorsk }
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTegnspraktolkBehovSistOppdatert })
 
 
         /* Skal hente alle med tegn- eller talespråktolk */
@@ -239,7 +238,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             tolkebehov = listOf("TEGNSPRAAKTOLK", "TALESPRAAKTOLK")
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -252,13 +251,13 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(3)
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTegnspraktolkBehovSistOppdatert })
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTegnspraktolkBehovSistOppdatert })
 
 
         /* Skal hente alle med japansk som tegn- eller talespråk */
@@ -267,7 +266,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             tolkBehovSpraak = listOf(tolkesprakJapansk)
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -279,8 +278,8 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(1)
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .filter { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.talespraaktolk == tolkesprakJapansk }
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
+                .filter { x -> x.talespraaktolk == tolkesprakJapansk }
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
 
 
         /* Skal hente alle med japansk som tegn- eller talespråk, også når ingen tolkebehov er valgt */
@@ -289,7 +288,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             tolkBehovSpraak = listOf(tolkesprakJapansk)
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -301,8 +300,8 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(1)
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .filter { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.talespraaktolk == tolkesprakJapansk }
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.tolkebehov?.sistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
+                .filter { x -> x.talespraaktolk == tolkesprakJapansk }
+                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
     }
 
     @Test
@@ -384,7 +383,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             landgruppe = listOf("LANDGRUPPE_3")
         )
 
-        var response = opensearchService.hentBrukere(
+        var response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -396,16 +395,16 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
 
         Assertions.assertThat(response.antall).isEqualTo(2)
         org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().anyMatch { x: PortefoljebrukerFrontendModell -> x.foedeland == "Aserbajdsjan" })
+            response.brukere.stream().anyMatch { x -> x.foedelandFulltNavn == "Aserbajdsjan" })
         org.junit.jupiter.api.Assertions.assertTrue(
-            (response.brukere.stream().anyMatch { x: PortefoljebrukerFrontendModell -> x.foedeland == "Singapore" })
+            (response.brukere.stream().anyMatch { x -> x.foedelandFulltNavn == "Singapore" })
         )
 
         val filterValgFoedelandNorge = getFiltervalgDefaults().copy(
             foedeland = listOf("NOR")
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -416,13 +415,13 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         )
         Assertions.assertThat(response.antall).isEqualTo(1)
         org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().anyMatch { x: PortefoljebrukerFrontendModell -> x.foedeland == "Norge" })
+            response.brukere.stream().anyMatch { x -> x.foedelandFulltNavn == "Norge" })
 
         val filterValgLandgruppeUkjent = getFiltervalgDefaults().copy(
             landgruppe = listOf("LANDGRUPPE_UKJENT")
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -433,13 +432,13 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         )
         Assertions.assertThat(response.antall).isEqualTo(1)
         org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().noneMatch { x: PortefoljebrukerFrontendModell -> x.foedeland != null })
+            response.brukere.stream().noneMatch { x -> x.foedelandFulltNavn != null })
 
         val filterValgLandgruppeUkjentOgTre = getFiltervalgDefaults().copy(
             landgruppe = listOf("LANDGRUPPE_UKJENT", "LANDGRUPPE_3")
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -450,13 +449,13 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         )
         Assertions.assertThat(response.antall).isEqualTo(3)
         org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().filter { x: PortefoljebrukerFrontendModell -> x.foedeland != null }
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.foedeland == "Singapore" })
+            response.brukere.stream().filter { x -> x.foedelandFulltNavn != null }
+                .anyMatch { x -> x.foedelandFulltNavn == "Singapore" })
         org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().filter { x: PortefoljebrukerFrontendModell -> x.foedeland != null }
-                .anyMatch { x: PortefoljebrukerFrontendModell -> x.foedeland == "Aserbajdsjan" })
+            response.brukere.stream().filter { x -> x.foedelandFulltNavn != null }
+                .anyMatch { x -> x.foedelandFulltNavn == "Aserbajdsjan" })
         org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().anyMatch { x: PortefoljebrukerFrontendModell -> x.foedeland == null })
+            response.brukere.stream().anyMatch { x -> x.foedelandFulltNavn == null })
     }
 
     @Test
@@ -524,7 +523,7 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             geografiskBosted = listOf("10")
         )
 
-        var response = opensearchService.hentBrukere(
+        var response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -537,13 +536,13 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(2)
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .allMatch { x: PortefoljebrukerFrontendModell -> x.geografiskBosted.bostedKommune == "10" })
+                .allMatch { x -> x.kommunenummer == "10" })
 
         val filterValgGeo1233 = getFiltervalgDefaults().copy(
             geografiskBosted = listOf("1233")
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -555,13 +554,13 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(1)
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .allMatch { x: PortefoljebrukerFrontendModell -> x.geografiskBosted.bostedBydel == "1233" })
+                .allMatch { x -> x.bydelsnummer == "1233" })
 
         val filterValgGeoBegge = getFiltervalgDefaults().copy(
             geografiskBosted = listOf("10", "1233")
         )
 
-        response = opensearchService.hentBrukere(
+        response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
@@ -573,8 +572,8 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
         Assertions.assertThat(response.antall).isEqualTo(3)
         Assertions.assertThat(
             response.brukere.stream()
-                .filter { x: PortefoljebrukerFrontendModell ->
-                    x.geografiskBosted.bostedKommune.equals(
+                .filter { x ->
+                    x.kommunenummer.equals(
                         "10",
                         ignoreCase = true
                     )
@@ -583,8 +582,8 @@ class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
             .isEqualTo(2)
         org.junit.jupiter.api.Assertions.assertTrue(
             response.brukere.stream()
-                .anyMatch { x: PortefoljebrukerFrontendModell ->
-                    x.geografiskBosted.bostedBydel.equals(
+                .anyMatch { x ->
+                    x.bydelsnummer.equals(
                         "1233",
                         ignoreCase = true
                     )

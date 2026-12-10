@@ -323,7 +323,7 @@ class OpensearchSorteringTest @Autowired constructor(
         rekkefolge: Sorteringsrekkefolge,
         filtervalg: Filtervalg = getFiltervalgDefaults()
     ): List<String?> =
-        opensearchService.hentBrukere(enhet, Optional.empty(), rekkefolge, felt, filtervalg, null, null)
+        opensearchService.hentUsensurerteBrukereFraIndeks(enhet, Optional.empty(), rekkefolge, felt, filtervalg, null, null)
             .brukere.map { it.fnr }
 
     class Sorteringscase(
