@@ -1,5 +1,7 @@
 package no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet
 
+import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGING_HENDELSE_AKTIVITET
+import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGING_HENDELSE_AKTIVITET.*
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -36,16 +38,16 @@ class SisteAktivitetRepository(private val db: JdbcTemplate) {
             if (aktivitet != null) {
                 db.update(
                     """
-                        INSERT INTO siste_oppfolging_hendelse_aktivitet (
-                            aktivitet_id,
-                            aktor_id,
-                            tidspunkt,
-                            hendelses_type,
-                            kafka_key,
-                            kafka_offset,
-                            kafka_partition,
-                            rad_opprettet,
-                            rad_sist_endret
+                        INSERT INTO $TABLE_NAME (
+                            $AKTIVITET_ID,
+                            $AKTOR_ID,
+                            $TIDSPUNKT,
+                            $HENDELSES_TYPE,
+                            $KAFKA_KEY,
+                            $KAFKA_OFFSET,
+                            $KAFKA_PARTITION,
+                            $RAD_OPPRETTET,
+                            $RAD_SIST_ENDRET
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                     """.trimIndent(),
                     aktivitet.id,
