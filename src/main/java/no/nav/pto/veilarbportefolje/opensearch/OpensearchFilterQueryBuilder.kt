@@ -817,94 +817,46 @@ class OpensearchFilterQueryBuilder {
         filtrereVeilederOgEnhet: BoolQueryBuilder,
         veiledereMedTilgangTilEnhet: List<String?>
     ): SearchSourceBuilder {
+        fun keyedFilter(key: StatustallAggregationKey, query: QueryBuilder? = null): FiltersAggregator.KeyedFilter {
+            val filter = QueryBuilders.boolQuery().must(filtrereVeilederOgEnhet)
+            query?.let { filter.must(it) }
+            return FiltersAggregator.KeyedFilter(key.key, filter)
+        }
+
+        fun statusFilter(key: StatustallAggregationKey, brukerstatus: Brukerstatus) =
+            keyedFilter(key, leggTilFerdigFilter(brukerstatus, veiledereMedTilgangTilEnhet))
+
+        fun fargekategoriFilter(key: StatustallAggregationKey, fargekategori: FargekategoriVerdi) =
+            keyedFilter(key, QueryBuilders.matchQuery(FARGEKATEGORI, fargekategori.name))
+
         val filtre = arrayOf(
-            mustExistFilter(filtrereVeilederOgEnhet, StatustallAggregationKey.I_AVTALT_AKTIVITET.key, AKTIVITETER),
-            ikkeIavtaltAktivitet(filtrereVeilederOgEnhet),
-            mustBeTrueFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.NYE_BRUKERE_FOR_VEILEDER.key
+            statusFilter(StatustallAggregationKey.I_AVTALT_AKTIVITET, Brukerstatus.I_AVTALT_AKTIVITET),
+            statusFilter(StatustallAggregationKey.IKKE_I_AVTALT_AKTIVITET, Brukerstatus.IKKE_I_AVTALT_AKTIVITET),
+            statusFilter(StatustallAggregationKey.NYE_BRUKERE_FOR_VEILEDER, Brukerstatus.NYE_BRUKERE_FOR_VEILEDER),
+            keyedFilter(StatustallAggregationKey.TOTALT),
+            statusFilter(StatustallAggregationKey.TRENGER_OPPFOLGINGSVEDTAK, Brukerstatus.TRENGER_OPPFOLGINGSVEDTAK),
+            statusFilter(StatustallAggregationKey.VENTER_PA_SVAR_FRA_NAV, Brukerstatus.VENTER_PA_SVAR_FRA_NAV),
+            statusFilter(StatustallAggregationKey.VENTER_PA_SVAR_FRA_BRUKER, Brukerstatus.VENTER_PA_SVAR_FRA_BRUKER),
+            statusFilter(StatustallAggregationKey.UFORDELTE_BRUKERE, Brukerstatus.UFORDELTE_BRUKERE),
+            statusFilter(StatustallAggregationKey.UTLOPTE_AKTIVITETER, Brukerstatus.UTLOPTE_AKTIVITETER),
+            statusFilter(StatustallAggregationKey.MOTER_MED_NAV_I_DAG, Brukerstatus.MOTER_IDAG),
+            statusFilter(StatustallAggregationKey.UNDER_VURDERING, Brukerstatus.UNDER_VURDERING),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_A, FargekategoriVerdi.FARGEKATEGORI_A),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_B, FargekategoriVerdi.FARGEKATEGORI_B),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_C, FargekategoriVerdi.FARGEKATEGORI_C),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_D, FargekategoriVerdi.FARGEKATEGORI_D),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_E, FargekategoriVerdi.FARGEKATEGORI_E),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_F, FargekategoriVerdi.FARGEKATEGORI_F),
+            keyedFilter(
+                StatustallAggregationKey.FARGEKATEGORI_INGEN_KATEGORI,
+                QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(FARGEKATEGORI))
             ),
-            totalt(filtrereVeilederOgEnhet),
-            mustNotExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.TRENGER_OPPFOLGINGSVEDTAK.key,
-                GJELDENDE_VEDTAK_14A
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.VENTER_PA_SVAR_FRA_NAV.key,
-                VENTER_PA_SVAR_FRA_NAV
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.VENTER_PA_SVAR_FRA_BRUKER.key,
-                VENTER_PA_SVAR_FRA_BRUKER
-            ),
-            ufordelteBrukere(filtrereVeilederOgEnhet, veiledereMedTilgangTilEnhet),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.UTLOPTE_AKTIVITETER.key,
-                NYESTE_UTLOPTE_AKTIVITET
-            ),
-            moterMedNavIdag(filtrereVeilederOgEnhet),
-            mustExistFilter(filtrereVeilederOgEnhet, StatustallAggregationKey.UNDER_VURDERING.key, UTKAST_14A_STATUS),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_A.key,
-                FargekategoriVerdi.FARGEKATEGORI_A.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_B.key,
-                FargekategoriVerdi.FARGEKATEGORI_B.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_C.key,
-                FargekategoriVerdi.FARGEKATEGORI_C.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_D.key,
-                FargekategoriVerdi.FARGEKATEGORI_D.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_E.key,
-                FargekategoriVerdi.FARGEKATEGORI_E.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_F.key,
-                FargekategoriVerdi.FARGEKATEGORI_F.name
-            ),
-            mustNotExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_INGEN_KATEGORI.key,
-                FARGEKATEGORI
-            ),
-            mustExistFilter(filtrereVeilederOgEnhet, StatustallAggregationKey.MINE_HUSKELAPPER.key, HUSKELAPP),
-            mustExistFilter(filtrereVeilederOgEnhet, StatustallAggregationKey.TILTAKSHENDELSER.key, TILTAKSHENDELSE),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.UTGATTE_VARSEL.key,
-                "$HENDELSER.${Kategori.UTGATT_VARSEL.name}"
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.UDELTE_SAMTALEREFERAT.key,
-                "$HENDELSER.${Kategori.UDELT_SAMTALEREFERAT.name}"
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.KANDIDAT_FOR_UTMELDING.key,
-                "$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}"
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.CV_KAN_DELES_STILLING_FRA_NAV.key,
-                "$HENDELSER.${Kategori.SAMTYKKE_TIL_CVDELING.name}"
-            )
+            statusFilter(StatustallAggregationKey.MINE_HUSKELAPPER, Brukerstatus.MINE_HUSKELAPPER),
+            statusFilter(StatustallAggregationKey.TILTAKSHENDELSER, Brukerstatus.TILTAKSHENDELSER),
+            statusFilter(StatustallAggregationKey.UTGATTE_VARSEL, Brukerstatus.UTGATTE_VARSEL),
+            statusFilter(StatustallAggregationKey.UDELTE_SAMTALEREFERAT, Brukerstatus.UDELT_SAMTALEREFERAT),
+            statusFilter(StatustallAggregationKey.KANDIDAT_FOR_UTMELDING, Brukerstatus.KANDIDAT_FOR_UTMELDING),
+            statusFilter(StatustallAggregationKey.CV_KAN_DELES_STILLING_FRA_NAV, Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV)
         )
 
         return SearchSourceBuilder()
@@ -963,96 +915,4 @@ class OpensearchFilterQueryBuilder {
             .gte(DateUtils.toIsoUTC(localDate.atStartOfDay()))
             .lt(DateUtils.toIsoUTC(localDate.plusDays(1).atStartOfDay()))
     }
-
-    private fun moterMedNavIdag(filtrereVeilederOgEnhet: BoolQueryBuilder): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            StatustallAggregationKey.MOTER_MED_NAV_I_DAG.key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(byggMoteMedNavIdag())
-        )
-    }
-
-    private fun ufordelteBrukere(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        veiledereMedTilgangTilEnhet: List<String?>
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            StatustallAggregationKey.UFORDELTE_BRUKERE.key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(byggUfordeltBrukereQuery(veiledereMedTilgangTilEnhet))
-        )
-    }
-
-    private fun totalt(filtrereVeilederOgEnhet: BoolQueryBuilder): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            StatustallAggregationKey.TOTALT.key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-        )
-    }
-
-    private fun mustBeTrueFilter(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        key: String
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(QueryBuilders.termQuery(NY_FOR_VEILEDER, true))
-
-        )
-    }
-
-    private fun mustMatchQuery(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        key: String,
-        value: String
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(QueryBuilders.matchQuery(FARGEKATEGORI, value))
-        )
-    }
-
-    private fun ikkeIavtaltAktivitet(filtrereVeilederOgEnhet: BoolQueryBuilder): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            StatustallAggregationKey.IKKE_I_AVTALT_AKTIVITET.key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .mustNot(QueryBuilders.existsQuery(AKTIVITETER))
-
-        )
-    }
-
-    private fun mustExistFilter(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        key: String,
-        term: String
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(QueryBuilders.existsQuery(term))
-        )
-    }
-
-    private fun mustNotExistFilter(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        key: String,
-        term: String
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .mustNot(QueryBuilders.existsQuery(term))
-        )
-    }
-
 }
