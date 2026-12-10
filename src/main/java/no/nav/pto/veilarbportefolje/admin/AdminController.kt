@@ -112,10 +112,10 @@ class AdminController(
     @Operation(
         summary = "Kjør ny porteføljeindeksering",
         description = "Kjører ny porteføljeindeksering med per-person statussporing og retry-håndtering. " +
-            "Med dryRun=true kjøres hele flyten uten å skrive til OpenSearch."
+            "Kjører med dryRun=true som standard (oppdaterer status uten å skrive til OpenSearch)."
     )
     fun kjorPortefoljeindeksering(
-        @RequestParam(defaultValue = "false") dryRun: Boolean,
+        @RequestParam(defaultValue = "true") dryRun: Boolean,
     ): String {
         sjekkTilgangTilAdmin()
         return JobRunner.runAsync("Admin_portefoljeindeksering") {
