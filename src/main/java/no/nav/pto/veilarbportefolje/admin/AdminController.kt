@@ -19,6 +19,7 @@ import no.nav.pto.veilarbportefolje.config.FeatureToggle.stoppKjoerendeBatchjobb
 import no.nav.pto.veilarbportefolje.dagpenger.DagpengerService
 import no.nav.pto.veilarbportefolje.ensligforsorger.EnsligeForsorgereService
 import no.nav.pto.veilarbportefolje.opensearch.HovedIndekserer
+import no.nav.pto.veilarbportefolje.opensearch.PortefoljeindekseringService
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchAdminService
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer
 import no.nav.pto.veilarbportefolje.oppfolging.OppfolgingClient
@@ -48,6 +49,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class AdminController(
     private val aktorClient: AktorClient,
     private val hovedIndekserer: HovedIndekserer,
+    private val portefoljeindekseringService: PortefoljeindekseringService,
     private val opensearchIndexer: OpensearchIndexer,
     private val authContextHolder: AuthContextHolder,
     private val oppfolgingRepositoryV2: OppfolgingRepositoryV2,
@@ -103,6 +105,21 @@ class AdminController(
         return JobRunner.runAsync("Admin_hovedindeksering") {
             val brukereUnderOppfolging = oppfolgingRepositoryV2.hentAlleGyldigeBrukereUnderOppfolging()
             opensearchIndexer.oppdaterAlleBrukereIOpensearch(brukereUnderOppfolging)
+        }
+    }
+
+    @PostMapping("/indeks/portefoljeindeksering")
+    @Operation(
+        summary = "Kjør ny porteføljeindeksering",
+        description = "Kjører ny porteføljeindeksering med per-person statussporing og retry-håndtering. " +
+            "Kjører med dryRun=true som standard (oppdaterer status uten å skrive til OpenSearch)."
+    )
+    fun kjorPortefoljeindeksering(
+        @RequestParam(defaultValue = "true") dryRun: Boolean,
+    ): String {
+        sjekkTilgangTilAdmin()
+        return JobRunner.runAsync("Admin_portefoljeindeksering") {
+            portefoljeindekseringService.indekserAktiveBrukere(dryRun = dryRun)
         }
     }
 
