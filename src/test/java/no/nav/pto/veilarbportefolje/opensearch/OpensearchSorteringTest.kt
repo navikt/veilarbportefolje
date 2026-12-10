@@ -27,7 +27,6 @@ import no.nav.pto.veilarbportefolje.domene.opensearchmodell.UforetrygdForOpensea
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.UngdomsprogramForOpensearch
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Hendelse
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.Endring
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.gjeldende14aVedtak.GjeldendeVedtak14a
@@ -50,9 +49,6 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito.`when`
-import org.opensearch.action.admin.indices.refresh.RefreshRequest
-import org.opensearch.client.RequestOptions
-import org.opensearch.client.RestHighLevelClient
 import org.springframework.beans.factory.annotation.Autowired
 import java.net.URI
 import java.time.LocalDate
@@ -65,7 +61,6 @@ private typealias Bruker = PortefoljebrukerOpensearchModell
 class OpensearchSorteringTest @Autowired constructor(
     private val opensearchService: OpensearchService,
     private val poaoTilgangWrapper: PoaoTilgangWrapper,
-    private val restHighLevelClient: RestHighLevelClient,
 ) : EndToEndTest() {
 
     private lateinit var enhet: String
@@ -313,10 +308,7 @@ class OpensearchSorteringTest @Autowired constructor(
         enhet_id = enhet,
     ).apply(oppsett)
 
-    private fun skrivOgVent(vararg brukere: Bruker) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, brukere.toList())
-        restHighLevelClient.indices().refresh(RefreshRequest(BRUKERINDEKS_ALIAS), RequestOptions.DEFAULT)
-    }
+    private fun skrivOgVent(vararg brukere: Bruker) = skrivTilIndeksOgRefresh(brukere.toList())
 
     private fun hentFnr(
         felt: Sorteringsfelt,

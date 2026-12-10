@@ -8,11 +8,9 @@ import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.BarnUnder18Aar
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
 import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.persononinfo.barnUnder18Aar.BarnUnder18AarData
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
@@ -65,9 +63,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
 
         val liste = listOf(bruker1, bruker2, bruker3, bruker4, bruker5, bruker6)
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
 
         val filterValg = getFiltervalgDefaults().copy(
@@ -124,9 +120,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
             brukerMedKode19
         )
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
@@ -184,9 +178,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
             brukerMedKode19
         )
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
@@ -261,9 +253,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
             brukerMedKode19
         )
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
@@ -337,9 +327,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
             brukerMedKode19
         )
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
@@ -426,9 +414,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
         `when`(poaoTilgangWrapper.harVeilederTilgangTilKode6()).thenReturn(Deny("", ""))
         `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(Deny("", ""))
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
 
         val filterValg = getFiltervalgDefaults().copy(
@@ -485,9 +471,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
 
         `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(Permit)
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
 
         val filterValg = getFiltervalgDefaults().copy(
@@ -506,10 +490,6 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
 
         assertThat(response.antall).isEqualTo(3)
         assertThat(response.brukere.map { it.fnr }).containsExactlyInAnyOrder(bruker2.fnr, bruker3.fnr, bruker4.fnr)
-    }
-
-    private fun skrivBrukereTilTestindeks(brukere: List<PortefoljebrukerOpensearchModell>) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, listOf(*brukere.toTypedArray()))
     }
 
 

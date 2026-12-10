@@ -7,12 +7,10 @@ import no.nav.common.types.identer.EnhetId
 import no.nav.common.utils.fn.UnsafeSupplier
 import no.nav.pto.veilarbportefolje.client.VeilarbVeilederClient
 import no.nav.pto.veilarbportefolje.domene.Statustall
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.opensearch.domene.StatustallResponse.StatustallAggregationKey
 import no.nav.pto.veilarbportefolje.util.DateUtils
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.generateJWT
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
@@ -182,9 +180,7 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
             tilfeldigBrukerSomVenterPaSvarFraNav
         )
 
-        skrivBrukereTilTestindeks(brukere)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val responsNyttEndepunkt: Statustall = authContextHolder.withContext(
             AuthContext(UserRole.INTERN, generateJWT(TEST_VEILEDER_0)),
@@ -330,9 +326,7 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
             tilfeldigBrukerSomVenterPaSvarFraNav
         )
 
-        skrivBrukereTilTestindeks(brukere)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val responsMedBrukerinnsyn: Statustall = authContextHolder.withContext(
             AuthContext(UserRole.INTERN, generateJWT(TEST_VEILEDER_0)),
@@ -364,9 +358,7 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
 
         val liste = listOf(brukerMedVeileder, brukerUtenVeileder)
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         Mockito.`when`<List<String>>(veilarbVeilederClient.hentVeilederePaaEnhet(ArgumentMatchers.any()))
             .thenReturn(listOf(TEST_VEILEDER_0))
@@ -395,9 +387,7 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
 
         val liste = listOf(brukerMedVeileder, brukerUtenVeileder)
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val veilederStatustall = opensearchService.hentStatustallForVeilederPortefolje(
             TEST_VEILEDER_0,
@@ -443,9 +433,5 @@ class OpensearchServiceIntStatustallTest @Autowired constructor(
         }
 
         return bruker
-    }
-
-    private fun skrivBrukereTilTestindeks(brukere: List<PortefoljebrukerOpensearchModell>) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, listOf(*brukere.toTypedArray()))
     }
 }

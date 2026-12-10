@@ -8,10 +8,8 @@ import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetFilterverdier
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
 import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell
 import no.nav.pto.veilarbportefolje.opensearch.domene.OpensearchBrukereMedAntall
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
@@ -79,9 +77,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             )
         )
 
-        skrivBrukereTilTestindeks(brukere)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val brukereMedAntall = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
@@ -117,12 +113,11 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             )
         )
 
-        skrivBrukereTilTestindeks(brukere)
+        skrivTilIndeksOgRefresh(brukere)
 
         val filtervalg = getFiltervalgDefaults().copy(
             ferdigfilterListe = listOf(Brukerstatus.I_AVTALT_AKTIVITET)
         )
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
 
         val response = opensearchService.hentBrukere(
             TEST_ENHET,
@@ -174,14 +169,13 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             )
         )
 
-        skrivBrukereTilTestindeks(brukere)
+        skrivTilIndeksOgRefresh(brukere)
 
         val filtervalg = getFiltervalgDefaults().copy(
             ferdigfilterListe = listOf(Brukerstatus.UTLOPTE_AKTIVITETER),
             veiledere = listOf(TEST_VEILEDER_0, TEST_VEILEDER_1)
         )
 
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
 
         val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
@@ -240,8 +234,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
 
         val brukere = listOf(treff, kunFornavn, kunEtternavn, ingenTreff)
 
-        skrivBrukereTilTestindeks(brukere)
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val filtervalgFornavnEtternavn = getFiltervalgDefaults().copy(
             navnEllerFnrQuery = "Ola Nordmann"
@@ -310,9 +303,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             )
         )
 
-        skrivBrukereTilTestindeks(brukere)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val filtervalg = getFiltervalgDefaults().copy(
             ferdigfilterListe = listOf(Brukerstatus.UFORDELTE_BRUKERE)
@@ -358,9 +349,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             }
             .collect(Collectors.toList())
 
-        skrivBrukereTilTestindeks(brukere)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val portefoljestorrelser = opensearchService.hentPortefoljestorrelser(TEST_ENHET)
 
@@ -389,9 +378,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         )
 
         val liste = listOf(brukerVeilederHarTilgangTil, brukerVeilederIkkeHarTilgangTil)
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
@@ -433,9 +420,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         )
 
         val liste = listOf(brukerMedUfordeltStatus, brukerMedFordeltStatus)
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
 
         val response = opensearchService.hentUsensurerteBrukereFraIndeks(
@@ -487,9 +472,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
 
 
         val liste = listOf(brukerMedSokeAvtale, brukerMedUtenAktiviteter, brukerMedBehandling)
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             ferdigfilterListe = emptyList(),
@@ -539,9 +522,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         )
 
         val liste = listOf(brukerMedSokeAvtale, brukerMedUtenAktiviteter, brukerMedBehandling)
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             ferdigfilterListe = emptyList(),
@@ -593,9 +574,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
         )
 
         val liste = listOf(brukerMedTiltak, brukerMedBehandling, brukerUtenAktiviteter)
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             ferdigfilterListe = emptyList(),
@@ -649,9 +628,7 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
 
         val liste = listOf(brukerMedTiltak, brukerMedBehandling, brukerUtenAktiviteter)
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             ferdigfilterListe = emptyList(),
@@ -684,10 +661,6 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
     private fun facetResultCountForVeileder(testVeileder1: String, portefoljestorrelser: FacetResults): Long {
         return portefoljestorrelser.facetResults.stream().filter { it: Facet -> testVeileder1 == it.value }
             .map { obj: Facet -> obj.count }.toList().first()
-    }
-
-    private fun skrivBrukereTilTestindeks(brukere: List<PortefoljebrukerOpensearchModell>) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, listOf(*brukere.toTypedArray()))
     }
 
     companion object {

@@ -72,6 +72,11 @@ public abstract class EndToEndTest {
         opensearchAdminService.slettIndex(BRUKERINDEKS_ALIAS);
     }
 
+    protected void skrivTilIndeksOgRefresh(List<PortefoljebrukerOpensearchModell> brukere) {
+        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, brukere);
+        opensearchTestClient.refreshIndex();
+    }
+
     public void populateOpensearch(NavKontor enhetId, VeilederId veilederId, String... aktoerIder) {
         List<PortefoljebrukerOpensearchModell> brukere = new ArrayList<>();
         for (String aktoerId : aktoerIder) {

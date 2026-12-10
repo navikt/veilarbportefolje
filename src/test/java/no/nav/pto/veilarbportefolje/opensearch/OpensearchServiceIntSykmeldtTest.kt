@@ -5,10 +5,8 @@ import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Sykmeldt
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.SykmeldtForOpensearch
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
@@ -38,7 +36,7 @@ class OpensearchServiceIntSykmeldtTest @Autowired constructor(
         val medArbeidsgiver = lagSykmeldtBruker(harArbeidsgiver = true)
         val utenArbeidsgiver = lagSykmeldtBruker(harArbeidsgiver = false)
         val ikkeSykmeldt = lagSykmeldtBruker().copy(sykmeldt = null)
-        skrivOgVent(listOf(medArbeidsgiver, utenArbeidsgiver, ikkeSykmeldt))
+        skrivTilIndeksOgRefresh(listOf(medArbeidsgiver, utenArbeidsgiver, ikkeSykmeldt))
 
         val kunMedArbeidsgiver = hentSykmeldte(filter = listOf(Sykmeldt.ER_SYKMELDT_MED_ARBEIDSGIVER))
         val kunUtenArbeidsgiver = hentSykmeldte(filter = listOf(Sykmeldt.ER_SYKMELDT_UTEN_ARBEIDSGIVER))
@@ -56,7 +54,7 @@ class OpensearchServiceIntSykmeldtTest @Autowired constructor(
         val medArbeidsgiver = lagSykmeldtBruker(harArbeidsgiver = true)
         val utenArbeidsgiver = lagSykmeldtBruker(harArbeidsgiver = false)
         val ikkeSykmeldt = lagSykmeldtBruker().copy(sykmeldt = null)
-        skrivOgVent(listOf(medArbeidsgiver, utenArbeidsgiver, ikkeSykmeldt))
+        skrivTilIndeksOgRefresh(listOf(medArbeidsgiver, utenArbeidsgiver, ikkeSykmeldt))
 
         val kunIkkeSykmeldt = hentSykmeldte(filter = listOf(Sykmeldt.IKKE_SYKMELDT))
         val ikkeSykmeldtEllerMedArbeidsgiver = hentSykmeldte(
@@ -82,11 +80,6 @@ class OpensearchServiceIntSykmeldtTest @Autowired constructor(
         )
     )
 
-    private fun skrivOgVent(brukere: List<PortefoljebrukerOpensearchModell>) {
-        skrivBrukereTilTestindeks(brukere)
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
-    }
-
     private fun hentSykmeldte(
         filter: List<Sykmeldt> = Sykmeldt.entries
     ): List<String?> =
@@ -99,8 +92,4 @@ class OpensearchServiceIntSykmeldtTest @Autowired constructor(
             null,
             null
         ).brukere.map { it.fnr }
-
-    private fun skrivBrukereTilTestindeks(brukere: List<PortefoljebrukerOpensearchModell>) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, brukere)
-    }
 }

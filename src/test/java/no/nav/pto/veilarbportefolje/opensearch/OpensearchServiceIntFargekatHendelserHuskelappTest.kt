@@ -9,12 +9,10 @@ import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriVerdi
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
 import no.nav.pto.veilarbportefolje.hendelsesfilter.genererRandomHendelse
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakshendelse
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakstype
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
@@ -108,9 +106,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
 
         val liste = listOf(bruker1, bruker2, bruker3, bruker4, bruker5, bruker6)
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             fargekategorier = listOf(
@@ -219,8 +215,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
 
         val brukere = listOf(bruker1, bruker2, bruker3)
 
-        skrivBrukereTilTestindeks(brukere)
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val response = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
@@ -283,8 +278,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
 
         val brukere = listOf(oppfolgingsBruker1, oppfolgingsBruker2, bruker3)
 
-        skrivBrukereTilTestindeks(brukere)
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val filterValg = getFiltervalgDefaults().copy(
             ferdigfilterListe = listOf(Brukerstatus.UTGATTE_VARSEL)
@@ -355,8 +349,7 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
 
         val brukere = listOf(bruker1, bruker2, bruker3)
 
-        skrivBrukereTilTestindeks(brukere)
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         // When
         val filterValg = getFiltervalgDefaults().copy(
@@ -381,9 +374,5 @@ class OpensearchServiceIntFargekatHendelserHuskelappTest @Autowired constructor(
         Assertions.assertThat(response.brukere.map { it.hendelser?.get(Kategori.SAMTYKKE_TIL_CVDELING)?.beskrivelse })
             .containsExactlyInAnyOrder(cvKanDelesBruker1.beskrivelse, cvKanDelesBruker2.beskrivelse)
         Assertions.assertThat(statustall.cvKanDelesStillingFraNav).isEqualTo(2)
-    }
-
-    private fun skrivBrukereTilTestindeks(brukere: List<PortefoljebrukerOpensearchModell>) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, listOf(*brukere.toTypedArray()))
     }
 }

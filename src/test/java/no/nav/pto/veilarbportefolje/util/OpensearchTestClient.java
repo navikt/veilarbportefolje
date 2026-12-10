@@ -9,6 +9,7 @@ import no.nav.pto.veilarbportefolje.opensearch.OpensearchCountService;
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.opensearch.action.admin.indices.refresh.RefreshRequest;
 import org.opensearch.action.get.GetResponse;
 import org.opensearch.action.index.IndexRequest;
 import org.opensearch.client.RequestOptions;
@@ -76,6 +77,11 @@ public class OpensearchTestClient {
     @SneakyThrows
     public int countDocuments() {
         return (int) opensearchCountService.getCount();
+    }
+
+    @SneakyThrows
+    public void refreshIndex() {
+        restHighLevelClient.indices().refresh(new RefreshRequest(BRUKERINDEKS_ALIAS), RequestOptions.DEFAULT);
     }
 
     public void createUserInOpensearch(AktorId aktoerId) throws JSONException {

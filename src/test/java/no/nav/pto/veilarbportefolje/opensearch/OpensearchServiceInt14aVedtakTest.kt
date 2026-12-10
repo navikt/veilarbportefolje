@@ -5,12 +5,10 @@ import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
 import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.gjeldende14aVedtak.GjeldendeVedtak14a
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakForBruker
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
@@ -94,9 +92,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
             brukerUtenVedtak
         )
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filterValg = getFiltervalgDefaults().copy(
             ferdigfilterListe = listOf(Brukerstatus.UNDER_VURDERING)
@@ -138,7 +134,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
             fattetDato,
             fraArena
         )
-        skrivBrukereTilTestindeks(
+        skrivTilIndeksOgRefresh(
             listOf(
                 PortefoljebrukerOpensearchModell(
                     fnr = brukerMedSiste14aVedtakFnr.get(),
@@ -160,7 +156,6 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
                 )
             )
         )
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == 2 }
 
         val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
@@ -200,7 +195,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
             fattetDato,
             fraArena
         )
-        skrivBrukereTilTestindeks(
+        skrivTilIndeksOgRefresh(
             listOf(
                 PortefoljebrukerOpensearchModell(
                     fnr = brukerMedSiste14aVedtakFnr.get(),
@@ -222,7 +217,6 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
 
             )
         )
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == 2 }
 
         val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
@@ -261,7 +255,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
             fattetDato,
             fraArena
         )
-        skrivBrukereTilTestindeks(
+        skrivTilIndeksOgRefresh(
             listOf(
                 PortefoljebrukerOpensearchModell(
                     fnr = brukerMedSiste14aVedtakFnr.get(),
@@ -282,7 +276,6 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
                 )
             )
         )
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == 2 }
 
         val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
             TEST_ENHET,
@@ -349,9 +342,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
         )
 
         val liste = listOf(bruker1, bruker2, bruker3, brukerUtenGjeldendeVedtak)
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filtervalg = getFiltervalgDefaults().copy(
             innsatsgruppeGjeldendeVedtak14a =
@@ -454,9 +445,7 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
         )
 
         val liste = listOf(bruker1, bruker2, bruker3, brukerUtenGjeldendeVedtak)
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
+        skrivTilIndeksOgRefresh(liste)
 
         val filtervalg = getFiltervalgDefaults().copy(
             hovedmalGjeldendeVedtak14a =
@@ -479,12 +468,5 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
         Assertions.assertThat(respons.antall).isEqualTo(2)
         Assertions.assertThat(respons.brukere).extracting<String> { it.fnr }
             .containsExactlyInAnyOrder(brukerMedSiste14aVedtakFnr1.get(), brukerMedSiste14aVedtakFnr2.get())
-    }
-
-    private fun skrivBrukereTilTestindeks(brukere: List<PortefoljebrukerOpensearchModell>) {
-        opensearchIndexer.skrivBulkTilIndeks(
-            BRUKERINDEKS_ALIAS,
-            listOf(*brukere.toTypedArray())
-        )
     }
 }
