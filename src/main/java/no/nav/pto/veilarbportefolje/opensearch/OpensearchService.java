@@ -62,6 +62,8 @@ public class OpensearchService {
         searchSourceBuilder.size(size);
 
         BoolQueryBuilder boolQuery = boolQuery();
+
+        // TODO - her bør vi bytte til named variables som for andre ting
         boolQuery.must(matchQuery("enhet_id", enhetId));
 
         boolQuery.must(matchQuery("oppfolging", true));

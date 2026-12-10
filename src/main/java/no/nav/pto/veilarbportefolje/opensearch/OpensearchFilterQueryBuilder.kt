@@ -93,20 +93,23 @@ class OpensearchFilterQueryBuilder {
         harTilgangKode6: Boolean,
         harTilgangKode7: Boolean
     ) {
-        val tilgangTil6og7 = harTilgangKode6 && harTilgangKode7
-        val tilgangTilKun6 = harTilgangKode6 && !harTilgangKode7
-        val tilgangTil7 = !harTilgangKode6 && harTilgangKode7
-
-        filtervalg.barnUnder18Aar.forEach(
-            Consumer { harBarnUnder18Aar: BarnUnder18Aar? ->
-                when (harBarnUnder18Aar) {
-                    BarnUnder18Aar.HAR_BARN_UNDER_18_AAR -> {
-                        filterForBarnUnder18(boolQuery, tilgangTil6og7, tilgangTilKun6, tilgangTil7)
-                    }
-
-                    else -> throw IllegalStateException("Ingen barn under 18 aar funnet")
+        filtervalg.barnUnder18Aar.forEach { harBarnUnder18Aar: BarnUnder18Aar? ->
+            when (harBarnUnder18Aar) {
+                BarnUnder18Aar.HAR_BARN_UNDER_18_AAR -> {
+                    val barnUnder18aarQueryBuilder = QueryBuilders.boolQuery()
+                        .must(barnDiskresjonskodeQuery(harTilgangKode6, harTilgangKode7))
+                    boolQuery.must(
+                        QueryBuilders.nestedQuery(
+                            BARN_UNDER_18_AAR,
+                            barnUnder18aarQueryBuilder,
+                            ScoreMode.Avg
+                        )
+                    )
                 }
-            })
+
+                else -> throw IllegalStateException("Ingen barn under 18 aar funnet")
+            }
+        }
     }
 
     fun leggTilBarnAlderFilter(
@@ -116,84 +119,24 @@ class OpensearchFilterQueryBuilder {
         fraAlder: Int,
         tilAlder: Int
     ) {
-        val tilgangTil6og7 = harTilgangKode6 && harTilgangKode7
-        val tilgangTilKun6 = harTilgangKode6 && !harTilgangKode7
-        val tilgangTil7 = !harTilgangKode6 && harTilgangKode7
-
-        val barnUnder18aarQueryBuilder = BoolQueryBuilder()
-        if (tilgangTil6og7) {
-            barnUnder18aarQueryBuilder
-                .must(QueryBuilders.existsQuery(BARN_UNDER_18_AAR))
-                .must(
-                    QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder)
-                )
-        } else if (tilgangTilKun6) {
-            barnUnder18aarQueryBuilder
-                .must(
-                    QueryBuilders.boolQuery()
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "6"))
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "19"))
-                )
-                .must(
-                    QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder)
-                )
-        } else if (tilgangTil7) {
-            barnUnder18aarQueryBuilder
-                .must(
-                    QueryBuilders.boolQuery()
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "7"))
-                )
-                .must(
-                    QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder)
-                )
-        } else {
-            barnUnder18aarQueryBuilder
-                .must(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                .must(
-                    QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder)
-                )
-        }
-        val barnUnder18AarNested =
-            QueryBuilders.nestedQuery(BARN_UNDER_18_AAR, barnUnder18aarQueryBuilder, ScoreMode.Avg)
-        boolQuery.must(barnUnder18AarNested)
+        val barnUnder18aarQueryBuilder = QueryBuilders.boolQuery()
+            .must(barnDiskresjonskodeQuery(harTilgangKode6, harTilgangKode7))
+            .must(QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder))
+        boolQuery.must(QueryBuilders.nestedQuery(BARN_UNDER_18_AAR, barnUnder18aarQueryBuilder, ScoreMode.Avg))
     }
 
-    private fun filterForBarnUnder18(
-        boolQuery: BoolQueryBuilder,
-        tilgangTil6og7: Boolean,
-        tilgangTilKun6: Boolean,
-        tilgangTil7: Boolean
-    ) {
-        val barnUnder18aarQueryBuilder = BoolQueryBuilder()
-        if (tilgangTil6og7) {
-            barnUnder18aarQueryBuilder.must(QueryBuilders.existsQuery(BARN_UNDER_18_AAR))
-        } else if (tilgangTilKun6) {
-            barnUnder18aarQueryBuilder.must(
-                QueryBuilders.boolQuery()
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "6"))
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "19"))
-            )
-        } else if (tilgangTil7) {
-            barnUnder18aarQueryBuilder.must(
-                QueryBuilders.boolQuery()
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "7"))
-            )
-        } else {
-            barnUnder18aarQueryBuilder.must(
-                QueryBuilders.matchQuery(
-                    "$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE",
-                    "-1"
-                )
-            )
+    private fun barnDiskresjonskodeQuery(harTilgangKode6: Boolean, harTilgangKode7: Boolean): QueryBuilder {
+        val diskresjonskodeFelt = "$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE"
+        val tillatteKoder = when {
+            harTilgangKode6 && harTilgangKode7 -> return QueryBuilders.existsQuery(BARN_UNDER_18_AAR)
+            harTilgangKode6 -> listOf("-1", "6", "19")
+            harTilgangKode7 -> listOf("-1", "7")
+            else -> return QueryBuilders.matchQuery(diskresjonskodeFelt, "-1")
         }
-        val barnUnder18Aar = QueryBuilders.nestedQuery(BARN_UNDER_18_AAR, barnUnder18aarQueryBuilder, ScoreMode.Avg)
-        boolQuery.must(barnUnder18Aar)
+        val query = QueryBuilders.boolQuery()
+        tillatteKoder.forEach { kode -> query.should(QueryBuilders.matchQuery(diskresjonskodeFelt, kode)) }
+        return query
     }
-
 
     fun leggTilManuelleFilter(
         queryBuilder: BoolQueryBuilder,
@@ -532,18 +475,10 @@ class OpensearchFilterQueryBuilder {
 
         if (filtervalg.harFoedelandFilter()) {
             val subQuery = QueryBuilders.boolQuery()
-            filtervalg.foedeland.forEach(
-                Consumer { foedeLand: String? ->
-                    queryBuilder.must(
-                        subQuery.should(
-                            QueryBuilders.matchQuery(
-                                FOEDELAND,
-                                foedeLand
-                            )
-                        )
-                    )
-                }
-            )
+            filtervalg.foedeland.forEach { foedeland ->
+                subQuery.should(QueryBuilders.matchQuery(FOEDELAND, foedeland))
+            }
+            queryBuilder.must(subQuery)
         }
         if (filtervalg.harLandgruppeFilter()) {
             val subQuery = QueryBuilders.boolQuery()
@@ -603,55 +538,16 @@ class OpensearchFilterQueryBuilder {
             queryBuilder.must(tolkebehovSubQuery)
         }
         if (filtervalg.harTolkbehovSpraakFilter()) {
-            var tolkbehovSelected = false
+            val tolkefelter = listOfNotNull(
+                TALESPRAAK_TOLK.takeIf { filtervalg.harTalespraaktolkFilter() },
+                TEGNSPRAAK_TOLK.takeIf { filtervalg.harTegnspraakFilter() }
+            ).ifEmpty { listOf(TALESPRAAK_TOLK, TEGNSPRAAK_TOLK) }
+
             val tolkBehovSubquery = QueryBuilders.boolQuery()
-
-            if (filtervalg.harTalespraaktolkFilter()) {
-                filtervalg.tolkBehovSpraak?.forEach(
-                    Consumer { tolkbehovSpraak: String? ->
-                        tolkBehovSubquery.should(
-                            QueryBuilders.matchQuery(
-                                TALESPRAAK_TOLK,
-                                tolkbehovSpraak
-                            )
-                        )
-                    }
-                )
-                tolkbehovSelected = true
-            }
-            if (filtervalg.harTegnspraakFilter()) {
-                filtervalg.tolkBehovSpraak?.forEach(Consumer { tolkbehovSpraak: String? ->
-                    tolkBehovSubquery.should(
-                        QueryBuilders.matchQuery(
-                            TEGNSPRAAK_TOLK,
-                            tolkbehovSpraak
-                        )
-                    )
+            tolkefelter.forEach { felt ->
+                filtervalg.tolkBehovSpraak.forEach { tolkbehovSpraak ->
+                    tolkBehovSubquery.should(QueryBuilders.matchQuery(felt, tolkbehovSpraak))
                 }
-                )
-                tolkbehovSelected = true
-            }
-
-            if (!tolkbehovSelected) {
-                filtervalg.tolkBehovSpraak?.forEach(
-                    Consumer { tolkbehovSpraak: String? ->
-                        tolkBehovSubquery.should(
-                            QueryBuilders.matchQuery(
-                                TALESPRAAK_TOLK,
-                                tolkbehovSpraak
-                            )
-                        )
-                    }
-                )
-                filtervalg.tolkBehovSpraak?.forEach(Consumer { tolkbehovSpraak: String? ->
-                    tolkBehovSubquery.should(
-                        QueryBuilders.matchQuery(
-                            TEGNSPRAAK_TOLK,
-                            tolkbehovSpraak
-                        )
-                    )
-                }
-                )
             }
             queryBuilder.must(tolkBehovSubquery)
         }
