@@ -64,10 +64,16 @@ class PortefoljeindekseringService(
     /**
      * Kjører full porteføljeindeksering av alle aktive personer i `OPPFOLGING_DATA` inntil alt er
      * ferdig behandlet eller [maksVarighet] overskrides.
+     *
+     * Med [dryRun] = `true` kjøres hele flyten (DB-synk, henting, fletting, JSON-serialisering og
+     * oppdatering av `PORTEFOLJEINDEKSERING_STATUS`) uten å skrive til OpenSearch.
      */
     @JvmOverloads
-    fun indekserAktiveBrukere(maksVarighet: Duration = Duration.ofHours(1)) {
-        logger.info("Starter jobb: ny porteføljeindeksering (maksVarighetMinutter={})", maksVarighet.toMinutes())
+    fun indekserAktiveBrukere(
+        maksVarighet: Duration = Duration.ofHours(1),
+        dryRun: Boolean = false,
+    ) {
+        logger.info("Starter jobb: ny porteføljeindeksering (dryRun={}, maksVarighetMinutter={})", dryRun, maksVarighet.toMinutes())
         val startTid = Instant.now()
         statusRepository.synkAktiveBrukere()
         val totaltAntall = statusRepository.antallUbehandlet()
@@ -89,7 +95,7 @@ class PortefoljeindekseringService(
             if (bolk.isEmpty()) break
 
             val resultat = try {
-                indekserBolk(bolk)
+                indekserBolk(bolk, dryRun)
             } catch (e: RuntimeException) {
                 logger.warn("Bulk-indeksering feilet for bolk med {} personer, feiltype={}", bolk.size, e::class.simpleName)
                 secureLog.warn("Bulk-indeksering feilet for bolk med ${bolk.size} personer", e)
@@ -115,7 +121,8 @@ class PortefoljeindekseringService(
 
         val tidBrukt = Duration.between(startTid, Instant.now()).toSeconds().coerceAtLeast(0).seconds
         logger.info(
-            "Ferdig med jobb: ny porteføljeindeksering, tidBrukt={}, permanentFeilet={}",
+            "Ferdig med jobb: ny porteføljeindeksering, dryRun={}, tidBrukt={}, permanentFeilet={}",
+            dryRun,
             tidBrukt,
             statusRepository.antallPermanentFeilet(),
         )
@@ -137,7 +144,7 @@ class PortefoljeindekseringService(
         return estimertIgjenSekunder.seconds.toString()
     }
 
-    fun indekserBolk(aktorIder: Set<AktorId>): Indekseringsresultat {
+    fun indekserBolk(aktorIder: Set<AktorId>, dryRun: Boolean = false): Indekseringsresultat {
         require(aktorIder.size <= OpensearchIndexer.BATCH_SIZE_LIMIT) {
             "Bolken kan ikke inneholde mer enn ${OpensearchIndexer.BATCH_SIZE_LIMIT} personer"
         }
@@ -168,6 +175,16 @@ class PortefoljeindekseringService(
                     .id(modell.aktoer_id)
                     .source(toJson(modell), XContentType.JSON),
             )
+        }
+
+        if (dryRun) {
+            logger.info(
+                "Porteføljeindeksering bulk (dryRun): total={}, vellykket={}, manglerBrukerdata={}",
+                aktorIder.size,
+                funnetAktorIder.size,
+                manglerBrukerdata.size,
+            )
+            return Indekseringsresultat(funnetAktorIder, emptySet(), manglerBrukerdata)
         }
 
         return try {

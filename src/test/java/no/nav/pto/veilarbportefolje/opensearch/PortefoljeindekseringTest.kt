@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.opensearch.action.DocWriteRequest
 import org.opensearch.action.DocWriteResponse
@@ -247,6 +248,43 @@ class PortefoljeindekseringTest {
         assertThat(statusUtenIdent["SIST_FEILTYPE"]).isEqualTo(IndekseringFeiltype.MANGLER_BRUKERDATA.name)
         assertThat(meterRegistry.get("veilarbportefolje.portefoljeindeksering.status.feilet").gauge().value())
             .isEqualTo(1.0)
+    }
+
+    @Test
+    fun `dryRun oppdaterer status til INDEKSERT og fanger manglende brukerdata uten å kalle OpenSearch`() {
+        val gyldigAktor = opprettAktivBruker(fnr = "88888888889", fornavn = "Liv", etternavn = "Dryrun")
+        val aktorUtenIdent = AktorId.of("7777777777778")
+        oppfolgingRepositoryV2.settUnderOppfolging(aktorUtenIdent, ZonedDateTime.now().minusDays(2), UUID.randomUUID())
+
+        val client = mock(RestHighLevelClient::class.java)
+        val meterRegistry = SimpleMeterRegistry()
+        val service = PortefoljeindekseringService(
+            statusRepository = statusRepository,
+            brukerRepositoryV2 = brukerRepositoryV2,
+            opensearchIndexer = opensearchIndexer,
+            restHighLevelClient = client,
+            meterRegistry = meterRegistry,
+        )
+        service.indekserAktiveBrukere(dryRun = true)
+
+        verifyNoInteractions(client)
+
+        val statusGyldig = db.queryForObject(
+            "SELECT STATUS FROM PORTEFOLJEINDEKSERING_STATUS WHERE AKTORID = ?",
+            String::class.java,
+            gyldigAktor.get(),
+        )
+        val statusUtenIdent = db.queryForMap(
+            "SELECT STATUS, ANTALL_FORSOK, SIST_FEILTYPE FROM PORTEFOLJEINDEKSERING_STATUS WHERE AKTORID = ?",
+            aktorUtenIdent.get(),
+        )
+
+        assertThat(statusGyldig).isEqualTo(IndekseringStatus.INDEKSERT.name)
+        assertThat(statusUtenIdent["STATUS"]).isEqualTo(IndekseringStatus.FEILET.name)
+        assertThat(statusUtenIdent["ANTALL_FORSOK"]).isEqualTo(3)
+        assertThat(statusUtenIdent["SIST_FEILTYPE"]).isEqualTo(IndekseringFeiltype.MANGLER_BRUKERDATA.name)
+        assertThat(meterRegistry.get("veilarbportefolje.portefoljeindeksering.prosessert").counter().count())
+            .isGreaterThan(0.0)
     }
 
     @Test

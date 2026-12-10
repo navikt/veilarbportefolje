@@ -111,12 +111,15 @@ class AdminController(
     @PostMapping("/indeks/portefoljeindeksering")
     @Operation(
         summary = "Kjør ny porteføljeindeksering",
-        description = "Kjører ny porteføljeindeksering med per-person statussporing og retry-håndtering."
+        description = "Kjører ny porteføljeindeksering med per-person statussporing og retry-håndtering. " +
+            "Med dryRun=true kjøres hele flyten uten å skrive til OpenSearch."
     )
-    fun kjorPortefoljeindeksering(): String {
+    fun kjorPortefoljeindeksering(
+        @RequestParam(defaultValue = "false") dryRun: Boolean,
+    ): String {
         sjekkTilgangTilAdmin()
         return JobRunner.runAsync("Admin_portefoljeindeksering") {
-            portefoljeindekseringService.indekserAktiveBrukere()
+            portefoljeindekseringService.indekserAktiveBrukere(dryRun = dryRun)
         }
     }
 
