@@ -26,21 +26,7 @@ public class BarnUnder18AarService {
     private final PdlPortefoljeClient pdlClient;
 
     public Map<Fnr, List<BarnUnder18AarData>> hentBarnUnder18Aar(List<Fnr> fnrForeldre) {
-        Map<Fnr, List<BarnUnder18AarData>> result = new HashMap<>();
-
-        fnrForeldre.forEach(fnrPerson -> {
-                    List<BarnUnder18AarData> barnListe = new ArrayList<>();
-                    barnUnder18AarRepository.hentForeldreansvarForPerson(fnrPerson).forEach(fnrBarn -> {
-                                BarnUnder18AarData barnUnder18AarData = barnUnder18AarRepository.hentInfoOmBarn(fnrBarn);
-                                if (barnUnder18AarData != null) {
-                                    barnListe.add(barnUnder18AarData);
-                                }
-                            }
-                    );
-                    result.put(fnrPerson, barnListe);
-                }
-        );
-        return result;
+        return barnUnder18AarRepository.hentBarnUnder18AarForForeldre(fnrForeldre);
     }
 
     public List<Fnr> hentBarnFnrsForForeldre(List<Fnr> fnrForeldre) {

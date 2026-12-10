@@ -170,6 +170,114 @@ class PostgresOpensearchMapperV2Test(
         assertThat(bruker.hendelser).isEmpty()
     }
 
+    @Test
+    fun `flettInnEldsteHendelsePerKategori skal ikke mappe hendelser på tvers av personer i samme batch`() {
+        val fnr1 = randomFnr().get()
+        val histFnr1 = randomFnr().get()
+        val fnr2 = randomFnr().get()
+        val histFnr2 = randomFnr().get()
+        val fnr3 = randomFnr().get()
+        val histFnr3 = randomFnr().get()
+        val utenforBatchFnr = randomFnr().get()
+        val naa = ZonedDateTime.now().truncatedTo(ChronoUnit.MICROS)
+
+        lagreIdenter(fnr1, historisk = listOf(histFnr1))
+        lagreIdenter(fnr2, historisk = listOf(histFnr2))
+        lagreIdenter(fnr3, historisk = listOf(histFnr3))
+        lagreIdenter(utenforBatchFnr)
+
+        val p1EldsteUtgatt = genererRandomHendelse(
+            personIdent = NorskIdent.of(histFnr1),
+            kategori = Kategori.UTGATT_VARSEL,
+            hendelseDato = naa.minusDays(3)
+        )
+        val p1NyereUtgatt = genererRandomHendelse(
+            personIdent = NorskIdent.of(fnr1),
+            kategori = Kategori.UTGATT_VARSEL,
+            hendelseDato = naa.minusDays(1)
+        )
+        val p1Samtykke = genererRandomHendelse(
+            personIdent = NorskIdent.of(fnr1),
+            kategori = Kategori.SAMTYKKE_TIL_CVDELING,
+            hendelseDato = naa.minusDays(2)
+        )
+
+        // Person 2 har enda eldre hendelse i UTGATT_VARSEL (på aktiv fnr) og en annen kategori på historisk fnr
+        val p2EldsteUtgatt = genererRandomHendelse(
+            personIdent = NorskIdent.of(fnr2),
+            kategori = Kategori.UTGATT_VARSEL,
+            hendelseDato = naa.minusDays(10)
+        )
+        val p2NyereUtgatt = genererRandomHendelse(
+            personIdent = NorskIdent.of(histFnr2),
+            kategori = Kategori.UTGATT_VARSEL,
+            hendelseDato = naa.minusDays(4)
+        )
+        val p2UdeltSamtale = genererRandomHendelse(
+            personIdent = NorskIdent.of(histFnr2),
+            kategori = Kategori.UDELT_SAMTALEREFERAT,
+            hendelseDato = naa.minusDays(6)
+        )
+
+        val utenforBatchHendelse = genererRandomHendelse(
+            personIdent = NorskIdent.of(utenforBatchFnr),
+            kategori = Kategori.UTGATT_VARSEL,
+            hendelseDato = naa.minusDays(30)
+        )
+
+        listOf(
+            p1EldsteUtgatt,
+            p1NyereUtgatt,
+            p1Samtykke,
+            p2EldsteUtgatt,
+            p2NyereUtgatt,
+            p2UdeltSamtale,
+            utenforBatchHendelse
+        ).forEach { hendelseRepository.insert(it) }
+
+        val bruker1 = PortefoljebrukerOpensearchModell(fnr = fnr1)
+        val bruker2 = PortefoljebrukerOpensearchModell(fnr = fnr2)
+        val bruker3 = PortefoljebrukerOpensearchModell(fnr = fnr3)
+
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker1, bruker2, bruker3))
+
+        assertThat(bruker1.hendelser)
+            .containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    Kategori.UTGATT_VARSEL to p1EldsteUtgatt.hendelse,
+                    Kategori.SAMTYKKE_TIL_CVDELING to p1Samtykke.hendelse
+                )
+            )
+        assertThat(bruker2.hendelser)
+            .containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    Kategori.UTGATT_VARSEL to p2EldsteUtgatt.hendelse,
+                    Kategori.UDELT_SAMTALEREFERAT to p2UdeltSamtale.hendelse
+                )
+            )
+        assertThat(bruker3.hendelser).isEmpty()
+    }
+
+    @Test
+    fun `flettInnEldsteHendelsePerKategori skal håndtere bruker med fnr null sammen med andre personer`() {
+        val fnr = randomFnr().get()
+        lagreIdenter(fnr)
+        val hendelse = genererRandomHendelse(
+            personIdent = NorskIdent.of(fnr),
+            kategori = Kategori.UTGATT_VARSEL
+        )
+        hendelseRepository.insert(hendelse)
+
+        val brukerUtenFnr = PortefoljebrukerOpensearchModell(fnr = null)
+        val brukerMedFnr = PortefoljebrukerOpensearchModell(fnr = fnr)
+
+        postgresOpensearchMapperV2.flettInnData(listOf(brukerUtenFnr, brukerMedFnr))
+
+        assertThat(brukerUtenFnr.hendelser).isEmpty()
+        assertThat(brukerMedFnr.hendelser)
+            .containsExactlyInAnyOrderEntriesOf(mapOf(Kategori.UTGATT_VARSEL to hendelse.hendelse))
+    }
+
 
     @Test
     fun `flettInnSykmeldt skal kun sette sykmeldt når sluttdato er i dag eller fram i tid`() {
