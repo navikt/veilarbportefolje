@@ -13,6 +13,7 @@ import no.nav.pto.veilarbportefolje.client.AktorClient
 import no.nav.pto.veilarbportefolje.dagpenger.DagpengerService
 import no.nav.pto.veilarbportefolje.ensligforsorger.EnsligeForsorgereService
 import no.nav.pto.veilarbportefolje.opensearch.HovedIndekserer
+import no.nav.pto.veilarbportefolje.opensearch.PortefoljeindekseringService
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchAdminService
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer
 import no.nav.pto.veilarbportefolje.oppfolging.OppfolgingClient
@@ -41,6 +42,7 @@ class AdminControllerTest {
     private val controller = AdminController(
         aktorClient = mock(AktorClient::class.java),
         hovedIndekserer = mock(HovedIndekserer::class.java),
+        portefoljeindekseringService = mock(PortefoljeindekseringService::class.java),
         opensearchIndexer = mock(OpensearchIndexer::class.java),
         authContextHolder = authContextHolder,
         oppfolgingRepositoryV2 = mock(OppfolgingRepositoryV2::class.java),
