@@ -78,6 +78,8 @@ import no.nav.pto.veilarbportefolje.service.BrukerServiceV2;
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringRepositoryV2;
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringService;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestService;
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetRepository;
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetService;
 import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeRepository;
 import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeService;
 import no.nav.pto.veilarbportefolje.skjerming.SkjermedePersonerService;
@@ -215,7 +217,9 @@ import static org.mockito.Mockito.when;
         MineFilterService.class,
         MineFilterRepository.class,
         SisteOppfolgingsPeriodeService.class,
-        SisteOppfolgingsPeriodeRepository.class
+        SisteOppfolgingsPeriodeRepository.class,
+        SisteAktivitetService.class,
+        SisteAktivitetRepository.class
 })
 public class ApplicationConfigTest {
 
