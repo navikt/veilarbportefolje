@@ -19,7 +19,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.Instant;
 
 import static java.util.Arrays.stream;
-import static no.nav.pto.veilarbportefolje.util.OpensearchTestClient.pollOpensearchUntil;
 
 public class CvServiceV2KafkaConsumerTest extends EndToEndTest {
 
@@ -49,7 +48,6 @@ public class CvServiceV2KafkaConsumerTest extends EndToEndTest {
         assertCvEksistereAreFalseInOpensearch(aktoerId1, aktoerId2, aktoerId3);
 
         populateCVEksistereKafkaTopic(aktoerId1, aktoerId2, aktoerId3);
-        pollOpensearchUntil(() -> hvisCvEksistere(aktoerId1, aktoerId2, aktoerId3));
         assertCvEksistereAreTrueInOpensearch(aktoerId1, aktoerId2, aktoerId3);
     }
 
@@ -60,12 +58,6 @@ public class CvServiceV2KafkaConsumerTest extends EndToEndTest {
 
         populateSlettMeldingFraCVKafkaTopic(aktoerId1, aktoerId2, aktoerId3);
         assertCvEksistereAreFalseInOpensearch(aktoerId1, aktoerId2, aktoerId3);
-    }
-
-    private boolean hvisCvEksistere(AktorId... aktoerIds) {
-        return stream(aktoerIds)
-                .map(aktoerId -> opensearchTestClient.fetchDocument(aktoerId))
-                .allMatch(CvServiceV2KafkaConsumerTest::cvEksistere);
     }
 
     private void createCvDocumentsInOpensearch(AktorId... aktoerIds) throws JSONException {

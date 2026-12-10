@@ -41,7 +41,6 @@ import static no.nav.pto.veilarbportefolje.domene.FiltervalgDefaultsKt.getFilter
 import static no.nav.pto.veilarbportefolje.domene.filtervalg.EnsligeForsorgere.OVERGANGSSTONAD;
 import static no.nav.pto.veilarbportefolje.ensligforsorger.domain.Periodetype.NY_PERIODE_FOR_NYTT_BARN;
 import static no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS;
-import static no.nav.pto.veilarbportefolje.util.OpensearchTestClient.pollOpensearchUntil;
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId;
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr;
 import static no.nav.pto.veilarbportefolje.util.TestUtil.readTestResourceFile;
@@ -277,9 +276,7 @@ public class EnsligeForsorgereServiceTest extends EndToEndTest {
 
         var liste = List.of(bruker1, bruker2, bruker3, bruker4);
 
-        skrivBrukereTilTestindeks(liste);
-
-        pollOpensearchUntil(() -> opensearchTestClient.countDocuments() == liste.size());
+        skrivTilIndeksOgRefresh(liste);
 
         Filtervalg filtervalg = getFiltervalgMedEnsligeforsorgereForJavaTester(List.of(OVERGANGSSTONAD));
         BrukereMedAntall response = opensearchService.hentBrukere(
@@ -459,16 +456,6 @@ public class EnsligeForsorgereServiceTest extends EndToEndTest {
                         Vedtaksresultat.INNVILGET
                 )
         );
-    }
-
-    private void skrivBrukereTilTestindeks(List<PortefoljebrukerOpensearchModell> brukere) {
-        PortefoljebrukerOpensearchModell[] array = new PortefoljebrukerOpensearchModell[brukere.size()];
-        skrivBrukereTilTestindeks(brukere.toArray(array));
-    }
-
-    @SneakyThrows
-    private void skrivBrukereTilTestindeks(PortefoljebrukerOpensearchModell... brukere) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, List.of(brukere));
     }
 
     @Test

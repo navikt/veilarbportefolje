@@ -17,7 +17,6 @@ import java.time.ZonedDateTime;
 import java.util.Optional;
 
 import static no.nav.pto.veilarbportefolje.util.DateUtils.*;
-import static no.nav.pto.veilarbportefolje.util.OpensearchTestClient.pollOpensearchUntil;
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,18 +50,9 @@ public class AktivitetKafkaConsumerTest extends EndToEndTest {
 
         aktivitetService.behandleKafkaMeldingLogikk(melding);
 
-        pollOpensearchUntil(() -> aktivitetIJobbUtlopsdatoErOppdatert(aktoerId));
-
         final String aktivitetIJobbUtlopsdato = getAktivitetIJobbUtlopsdato(opensearchTestClient.fetchDocument(aktoerId));
 
         assertThat(aktivitetIJobbUtlopsdato).isEqualTo(toIsoUTC(timestampFromISO8601(tilDato)));
-    }
-
-    private Boolean aktivitetIJobbUtlopsdatoErOppdatert(AktorId aktoerId) {
-        return !Optional.of(opensearchTestClient.fetchDocument(aktoerId))
-                .map(AktivitetKafkaConsumerTest::getAktivitetIJobbUtlopsdato)
-                .map(utlopsDato -> utlopsDato.equals(getFarInTheFutureDate()))
-                .get();
     }
 
     private static String getAktivitetIJobbUtlopsdato(GetResponse get1) {

@@ -20,9 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Supplier;
 
-import static java.lang.System.currentTimeMillis;
 import static no.nav.common.json.JsonUtils.toJson;
 import static no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -126,20 +124,7 @@ public class OpensearchTestClient {
 
         assertThat(getResponse).isPresent();
         assertThat(getResponse.get()).isNotNull();
-    }
-
-    public static void pollOpensearchUntil(Supplier<Boolean> func) {
-        long t0 = currentTimeMillis();
-
-        while (!func.get()) {
-            if (timeout(t0)) {
-                throw new RuntimeException();
-            }
-        }
-    }
-
-    private static boolean timeout(long t0) {
-        return currentTimeMillis() - t0 > 12_000;
+        refreshIndex();
     }
 
 }
