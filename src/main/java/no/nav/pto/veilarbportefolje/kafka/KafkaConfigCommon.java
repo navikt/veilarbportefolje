@@ -53,8 +53,8 @@ import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14a
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlBrukerdataKafkaService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlResponses.PdlDokument;
-import no.nav.pto.veilarbportefolje.sisteaktivitet.SisteAktivitetService;
-import no.nav.pto.veilarbportefolje.sisteaktivitet.SisteOppfolgingsAktivitetMelding;
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetService;
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteOppfolgingsAktivitetMelding;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestKafkaMelding;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestService;
 import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeService;

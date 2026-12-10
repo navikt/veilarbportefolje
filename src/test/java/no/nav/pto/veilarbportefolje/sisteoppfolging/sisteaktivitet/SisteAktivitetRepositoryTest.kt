@@ -1,0 +1,120 @@
+package no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet
+
+import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest
+import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
+
+@SpringBootTest(classes = [ApplicationConfigTest::class])
+class SisteAktivitetRepositoryTest(
+    @param:Autowired private val repository: SisteAktivitetRepository,
+    @param:Autowired private val jdbcTemplate: JdbcTemplate,
+) {
+    @BeforeEach
+    fun reset() {
+        jdbcTemplate.update("TRUNCATE TABLE siste_oppfolging_hendelse_aktivitet")
+    }
+
+    @Test
+    fun `erstatter tidligere hendelser og lagrer bare hendelser med verdi`() {
+        val aktorId = "aktor-123"
+        repository.oppdaterSisteAktivitet(
+            melding(
+                samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet-samtale"),
+                gjennomforteMote = SisteAktivitet("2026-01-02T10:00:00Z", "aktivitet-gjennomforte"),
+                nesteMote = SisteAktivitet("2026-01-03T10:00:00Z", "aktivitet-planlagt"),
+            ),
+            KafkaRecordMetadata(partition = 1, offset = 10L, key = aktorId),
+        )
+
+        repository.oppdaterSisteAktivitet(
+            melding(
+                samtale = null,
+                gjennomforteMote = SisteAktivitet("2026-02-01T10:00:00Z", "aktivitet-ny"),
+                nesteMote = null,
+            ),
+            KafkaRecordMetadata(partition = 3, offset = 21L, key = aktorId),
+        )
+
+        val rows = jdbcTemplate.queryForList(
+            """
+                SELECT aktivitet_id, aktor_id, tidspunkt, hendelses_type, kafka_key, kafka_offset, kafka_partition
+                FROM siste_oppfolging_hendelse_aktivitet
+                WHERE aktor_id = ?
+            """.trimIndent(),
+            aktorId,
+        )
+
+        assertThat(rows).hasSize(1)
+        assertThat(rows.single())
+            .containsEntry("aktivitet_id", "aktivitet-ny")
+            .containsEntry("aktor_id", aktorId)
+            .containsEntry("tidspunkt", "2026-02-01T10:00:00Z")
+            .containsEntry("hendelses_type", "sisteGjennomforteMote")
+            .containsEntry("kafka_key", aktorId)
+            .containsEntry("kafka_offset", 21L)
+            .containsEntry("kafka_partition", 3)
+    }
+
+    @Test
+    fun `lagrer ikke hendelser nar alle feltene er null`() {
+        val aktorId = "aktor-456"
+
+        repository.oppdaterSisteAktivitet(
+            melding(
+                samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet-gammel"),
+                gjennomforteMote = null,
+                nesteMote = null,
+            ),
+            KafkaRecordMetadata(partition = 0, offset = 1L, key = aktorId),
+        )
+
+        repository.oppdaterSisteAktivitet(
+            melding(samtale = null, gjennomforteMote = null, nesteMote = null),
+            KafkaRecordMetadata(partition = 0, offset = 2L, key = aktorId),
+        )
+
+        assertThat(antallRader(aktorId)).isZero()
+    }
+
+    @Test
+    fun `sletter hendelser ved tombstone`() {
+        val aktorId = "aktor-789"
+        repository.oppdaterSisteAktivitet(
+            melding(
+                samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet"),
+                gjennomforteMote = null,
+                nesteMote = null,
+            ),
+            KafkaRecordMetadata(partition = 0, offset = 1L, key = aktorId),
+        )
+
+        repository.oppdaterSisteAktivitet(
+            null,
+            KafkaRecordMetadata(partition = 0, offset = 2L, key = aktorId),
+        )
+
+        assertThat(antallRader(aktorId)).isZero()
+    }
+
+    private fun antallRader(aktorId: String): Int =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM siste_oppfolging_hendelse_aktivitet WHERE aktor_id = ?",
+            Int::class.java,
+            aktorId,
+        )!!
+
+    private fun melding(
+        samtale: SisteAktivitet?,
+        gjennomforteMote: SisteAktivitet?,
+        nesteMote: SisteAktivitet?,
+    ) = SisteOppfolgingsAktivitetMelding(
+        sisteSamtalereferat = samtale,
+        sisteGjennomforteMote = gjennomforteMote,
+        nestePlanlagteMote = nesteMote,
+    )
+}
