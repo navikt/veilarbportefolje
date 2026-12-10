@@ -156,7 +156,7 @@ public class OpensearchIndexer {
         }
     }
 
-    private void flettInnNodvendigData(List<PortefoljebrukerOpensearchModell> brukerOpensearchModell) {
+    public void flettInnNodvendigData(List<PortefoljebrukerOpensearchModell> brukerOpensearchModell) {
         postgresOpensearchMapper.flettInnAktivitetsData(brukerOpensearchModell);
         postgresOpensearchMapper.flettInnSisteEndringerData(brukerOpensearchModell);
         postgresOpensearchMapper.flettInnStatsborgerskapData(brukerOpensearchModell);
