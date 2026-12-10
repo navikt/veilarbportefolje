@@ -28,7 +28,6 @@ import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
-import java.util.concurrent.TimeUnit;
 
 import static java.util.Optional.empty;
 import static no.nav.pto.veilarbportefolje.domene.FiltervalgDefaultsKt.getFiltervalgDefaults;
@@ -144,22 +143,19 @@ public class SisteEndringIntegrationTest extends EndToEndTest {
         assertThat(getResponse.isExists()).isTrue();
 
         assertAntallBrukere(getFiltervalg(FULLFORT_IJOBB), 1);
-        verifiserAsynkront(2, TimeUnit.SECONDS, () -> {
+        opensearchTestClient.refreshIndex();
+        var responseBrukere = opensearchService.hentBrukere(
+                testEnhet.getValue(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                getFiltervalg(FULLFORT_IJOBB),
+                null,
+                null);
 
-            var responseBrukere = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalg(FULLFORT_IJOBB),
-                    null,
-                    null);
-
-            assertThat(responseBrukere.getAntall()).isEqualTo(1);
-            assertThat(responseBrukere.getBrukere().get(0).getSisteEndringAvBruker().getTidspunkt())
-                    .isEqualTo(DateUtils.fromZonedDateTimeToLocalDateOrNull(zonedDateTime));
-
-        });
+        assertThat(responseBrukere.getAntall()).isEqualTo(1);
+        assertThat(responseBrukere.getBrukere().get(0).getSisteEndringAvBruker().getTidspunkt())
+                .isEqualTo(DateUtils.fromZonedDateTimeToLocalDateOrNull(zonedDateTime));
     }
 
 
