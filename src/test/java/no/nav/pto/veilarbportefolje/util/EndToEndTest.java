@@ -77,6 +77,10 @@ public abstract class EndToEndTest {
         opensearchTestClient.refreshIndex();
     }
 
+    protected void skrivTilIndeksOgRefresh(PortefoljebrukerOpensearchModell... brukere) {
+        skrivTilIndeksOgRefresh(List.of(brukere));
+    }
+
     public void populateOpensearch(NavKontor enhetId, VeilederId veilederId, String... aktoerIder) {
         List<PortefoljebrukerOpensearchModell> brukere = new ArrayList<>();
         for (String aktoerId : aktoerIder) {

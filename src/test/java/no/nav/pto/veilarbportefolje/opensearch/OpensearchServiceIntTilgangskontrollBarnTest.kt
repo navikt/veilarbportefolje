@@ -421,15 +421,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
             barnUnder18AarAlder = listOf("1-5")
         )
 
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
+        val response = opensearchService.hentTreffForFiltervalg(TEST_ENHET, filterValg)
 
         assertThat(response.antall).isEqualTo(2)
         assertThat(response.brukere.map { it.fnr }).containsExactlyInAnyOrder(bruker2.fnr, bruker4.fnr)
@@ -478,15 +470,7 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
             barnUnder18AarAlder = listOf("1-5")
         )
 
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
+        val response = opensearchService.hentTreffForFiltervalg(TEST_ENHET, filterValg)
 
         assertThat(response.antall).isEqualTo(3)
         assertThat(response.brukere.map { it.fnr }).containsExactlyInAnyOrder(bruker2.fnr, bruker3.fnr, bruker4.fnr)

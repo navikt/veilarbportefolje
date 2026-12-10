@@ -1,25 +1,19 @@
 package no.nav.pto.veilarbportefolje.opensearch
 
-import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
-import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Filtervalg
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.gjeldende14aVedtak.GjeldendeVedtak14a
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
 import no.nav.pto.veilarbportefolje.vedtakstotte.Hovedmal
 import no.nav.pto.veilarbportefolje.vedtakstotte.Innsatsgruppe
-import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
-import java.util.*
 
 class OpensearchServiceInt14aVedtakTest @Autowired constructor(
     private val opensearchService: OpensearchService,
@@ -29,29 +23,10 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
     @MethodSource("vedtak14aFiltre")
     fun `14a-filter skal kun returnere brukere med riktig utkast eller vedtak`(case: Vedtak14aCase) {
         val enhet = randomNavKontor().value
-        val brukere = Testbruker.entries.associateWith { testbruker ->
-            PortefoljebrukerOpensearchModell(
-                fnr = randomFnr().get(),
-                aktoer_id = randomAktorId().get(),
-                enhet_id = enhet,
-                oppfolging = true,
-            ).apply(testbruker.oppsett)
-        }
+        val brukere = Testbruker.entries.associateWith { lagBruker(enhet, oppsett = it.oppsett) }
         skrivTilIndeksOgRefresh(brukere.values.toList())
 
-        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
-            enhet,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            case.filtervalg,
-            null,
-            null
-        )
-
-        assertThat(respons.antall).isEqualTo(case.forventet.size)
-        assertThat(respons.brukere.map { it.fnr })
-            .containsExactlyInAnyOrderElementsOf(case.forventet.map { brukere.getValue(it).fnr })
+        assertTreff(opensearchService.hentTreffForFiltervalg(enhet, case.filtervalg), case.forventet.map(brukere::getValue))
     }
 
     enum class Testbruker(val oppsett: PortefoljebrukerOpensearchModell.() -> Unit) {

@@ -1,599 +1,108 @@
 package no.nav.pto.veilarbportefolje.opensearch
 
 import no.nav.pto.veilarbportefolje.domene.Kjonn
-import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
-import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
-import no.nav.pto.veilarbportefolje.domene.Statsborgerskap
+import no.nav.pto.veilarbportefolje.domene.filtervalg.Filtervalg
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
-import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomVeilederId
-import org.assertj.core.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.LocalDate
-import java.util.*
 
 class OpensearchServiceIntFilterGeoAlderKjonnTest @Autowired constructor(
     private val opensearchService: OpensearchService,
 ) : EndToEndTest() {
 
-    private lateinit var TEST_ENHET: String
-    private lateinit var TEST_VEILEDER_0: String
+    private lateinit var enhet: String
 
     @BeforeEach
     fun setup() {
-        TEST_ENHET = randomNavKontor().value
-        TEST_VEILEDER_0 = randomVeilederId().value!!
+        enhet = randomNavKontor().value
     }
 
     @Test
-    fun skal_returnere_brukere_basert_paa_fodselsdag_i_maaneden() {
-        val testBrukerFodselsdagSyvende = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            fodselsdag_i_mnd = 7,
-            enhet_id = TEST_ENHET,
-            veileder_id = TEST_VEILEDER_0,
-        )
+    fun `skal filtrere paa fodselsdag i maaneden`() {
+        val fodtSyvende = lagBruker(enhet) { fodselsdag_i_mnd = 7 }
+        val fodtNiende = lagBruker(enhet) { fodselsdag_i_mnd = 9 }
+        skrivTilIndeksOgRefresh(fodtSyvende, fodtNiende)
 
-        val testBrukerFodselsdagNiende = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            fodselsdag_i_mnd = 9,
-            enhet_id = TEST_ENHET,
-            veileder_id = TEST_VEILEDER_0,
-        )
-
-        val filterValg = getFiltervalgDefaults().copy(
-            fodselsdagIMnd = listOf("7")
-        )
-
-        val liste = listOf(testBrukerFodselsdagSyvende, testBrukerFodselsdagNiende)
-        skrivTilIndeksOgRefresh(liste)
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.of(TEST_VEILEDER_0),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        org.junit.jupiter.api.Assertions.assertEquals(
-            testBrukerFodselsdagSyvende.fnr,
-            response.brukere.first().fnr
-        )
+        assertTreff(hentTreff(getFiltervalgDefaults().copy(fodselsdagIMnd = listOf("7"))), fodtSyvende)
     }
 
     @Test
-    fun skal_hente_ut_brukere_basert_paa_kjonn() {
-        val mann = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            veileder_id = TEST_VEILEDER_0,
-            kjonn = "M",
-        )
+    fun `skal filtrere paa kjonn`() {
+        val mann = lagBruker(enhet) { kjonn = "M" }
+        val kvinne = lagBruker(enhet) { kjonn = "K" }
+        skrivTilIndeksOgRefresh(mann, kvinne)
 
-        val kvinne = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            veileder_id = TEST_VEILEDER_0,
-            kjonn = "K",
-        )
-
-        val liste = listOf(kvinne, mann)
-        skrivTilIndeksOgRefresh(liste)
-
-        val filterValg = getFiltervalgDefaults().copy(
-            kjonn = Kjonn.K
-        )
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.of(TEST_VEILEDER_0),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        org.junit.jupiter.api.Assertions.assertEquals(kvinne.fnr, response.brukere.first().fnr)
+        assertTreff(hentTreff(getFiltervalgDefaults().copy(kjonn = Kjonn.K)), kvinne)
+        assertTreff(hentTreff(getFiltervalgDefaults().copy(kjonn = Kjonn.M)), mann)
     }
 
     @Test
-    fun skal_hente_alle_brukere_som_har_tolkbehov() {
-        val tolkesprakJapansk = "JPN"
-        val tolkesprakSvensk = "SWE"
-        val tolkesprakNorsk = "NB"
+    fun `skal filtrere paa tolkebehov og tolkespraak`() {
+        val talespraakJapansk = lagBruker(enhet) { talespraaktolk = "JPN" }
+        val taleOgTegnspraakSvensk = lagBruker(enhet) { talespraaktolk = "SWE"; tegnspraaktolk = "SWE" }
+        val tegnspraakNorsk = lagBruker(enhet) { tegnspraaktolk = "NB" }
+        val utenTolkebehov = lagBruker(enhet)
+        val tomtTolkebehov = lagBruker(enhet) { talespraaktolk = ""; tegnspraaktolk = "" }
+        skrivTilIndeksOgRefresh(talespraakJapansk, taleOgTegnspraakSvensk, tegnspraakNorsk, utenTolkebehov, tomtTolkebehov)
 
-        val trengerTalespraktolkBehovSistOppdatert = "2022-02-22"
-        val trengerTalespraktolk = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0
-        )
-        trengerTalespraktolk.talespraaktolk = tolkesprakJapansk
-        trengerTalespraktolk.tolkBehovSistOppdatert = LocalDate.parse(trengerTalespraktolkBehovSistOppdatert)
-
-        val trengerTaleOgTegnspraktolkBehovSistOppdatert = "2021-03-23"
-        val trengerTaleOgTegnspraktolk = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0
-        )
-        trengerTaleOgTegnspraktolk.talespraaktolk = tolkesprakSvensk
-        trengerTaleOgTegnspraktolk.tegnspraaktolk = tolkesprakSvensk
-        trengerTaleOgTegnspraktolk.tolkBehovSistOppdatert =
-            LocalDate.parse(trengerTaleOgTegnspraktolkBehovSistOppdatert)
-
-        val trengerTegnspraktolkBehovSistOppdatert = "2023-03-24"
-        val trengerTegnspraktolk = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0
-        )
-        trengerTegnspraktolk.tegnspraaktolk = tolkesprakNorsk
-        trengerTegnspraktolk.tolkBehovSistOppdatert = LocalDate.parse(trengerTegnspraktolkBehovSistOppdatert)
-
-        val brukerUtenTolkebehov1 = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0
-        )
-        brukerUtenTolkebehov1.talespraaktolk = null
-        brukerUtenTolkebehov1.tegnspraaktolk = null
-
-        val brukerUtenTolkebehov2 = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0
-        )
-        brukerUtenTolkebehov2.talespraaktolk = ""
-        brukerUtenTolkebehov2.tegnspraaktolk = ""
-
-        val liste = listOf(
-            trengerTalespraktolk,
-            trengerTaleOgTegnspraktolk,
-            trengerTegnspraktolk,
-            brukerUtenTolkebehov1,
-            brukerUtenTolkebehov2
+        fun tolkefilter(vararg tolkebehov: String, spraak: List<String> = emptyList()) = hentTreff(
+            getFiltervalgDefaults().copy(tolkebehov = tolkebehov.toList(), tolkBehovSpraak = spraak)
         )
 
-        skrivTilIndeksOgRefresh(liste)
-
-
-        /* Skal hente alle med talespråktolk */
-        val filterValgTalespraaktolk = getFiltervalgDefaults().copy(
-            tolkebehov = listOf("TALESPRAAKTOLK")
+        assertTreff(tolkefilter(TALESPRAAKTOLK), talespraakJapansk, taleOgTegnspraakSvensk)
+        assertTreff(tolkefilter(TEGNSPRAAKTOLK), taleOgTegnspraakSvensk, tegnspraakNorsk)
+        assertTreff(
+            tolkefilter(TALESPRAAKTOLK, TEGNSPRAAKTOLK),
+            talespraakJapansk,
+            taleOgTegnspraakSvensk,
+            tegnspraakNorsk
         )
-
-        var response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgTalespraaktolk,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(2)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .filter { x -> x.talespraaktolk == tolkesprakJapansk }
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .filter { x -> x.talespraaktolk == tolkesprakSvensk }
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
-
-
-        /* Skal hente alle med tegnspråktolk */
-        val filterValgTegnspraaktolk = getFiltervalgDefaults().copy(
-            tolkebehov = listOf("TEGNSPRAAKTOLK")
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgTegnspraaktolk,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(2)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .filter { x -> x.tegnspraaktolk == tolkesprakSvensk }
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .filter { x -> x.tegnspraaktolk == tolkesprakNorsk }
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTegnspraktolkBehovSistOppdatert })
-
-
-        /* Skal hente alle med tegn- eller talespråktolk */
-        val filtervalgBegge = getFiltervalgDefaults().copy(
-            tolkebehov = listOf("TEGNSPRAAKTOLK", "TALESPRAAKTOLK")
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filtervalgBegge,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(3)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTaleOgTegnspraktolkBehovSistOppdatert })
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTegnspraktolkBehovSistOppdatert })
-
-
-        /* Skal hente alle med japansk som tegn- eller talespråk */
-        val filterValgBeggeJapansk = getFiltervalgDefaults().copy(
-            tolkebehov = listOf("TEGNSPRAAKTOLK", "TALESPRAAKTOLK"),
-            tolkBehovSpraak = listOf(tolkesprakJapansk)
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgBeggeJapansk,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .filter { x -> x.talespraaktolk == tolkesprakJapansk }
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
-
-
-        /* Skal hente alle med japansk som tegn- eller talespråk, også når ingen tolkebehov er valgt */
-        val filterValgIngenJapansk = getFiltervalgDefaults().copy(
-            tolkebehov = listOf("TEGNSPRAAKTOLK", "TALESPRAAKTOLK"),
-            tolkBehovSpraak = listOf(tolkesprakJapansk)
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgIngenJapansk,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .filter { x -> x.talespraaktolk == tolkesprakJapansk }
-                .anyMatch { x -> x.tolkBehovSistOppdatert.toString() == trengerTalespraktolkBehovSistOppdatert })
+        assertTreff(tolkefilter(TALESPRAAKTOLK, TEGNSPRAAKTOLK, spraak = listOf("JPN")), talespraakJapansk)
+        assertTreff(tolkefilter(spraak = listOf("JPN")), talespraakJapansk)
     }
 
     @Test
-    fun skal_hente_alle_brukere_fra_landgruppe() {
-        val brukerFraLandGruppe1 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            foedeland = "NOR",
-            foedelandFulltNavn = "Norge",
-            landgruppe = "1",
-        )
+    fun `skal filtrere paa landgruppe og foedeland`() {
+        val norge = lagBruker(enhet) { foedeland = "NOR"; landgruppe = "1" }
+        val estland = lagBruker(enhet) { foedeland = "EST"; landgruppe = "2" }
+        val aserbadsjan = lagBruker(enhet) { foedeland = "AZE"; landgruppe = "3" }
+        val singapore = lagBruker(enhet) { foedeland = "SGP"; landgruppe = "3" }
+        val ukjentLandgruppe = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(norge, estland, aserbadsjan, singapore, ukjentLandgruppe)
 
-        val brukerFraLandGruppe2 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            foedeland = "EST",
-            foedelandFulltNavn = "Estland",
-            landgruppe = "2",
-            hovedStatsborgerskap = Statsborgerskap("Estland", LocalDate.now(), null),
-        )
+        fun landgruppefilter(vararg landgrupper: String) =
+            hentTreff(getFiltervalgDefaults().copy(landgruppe = landgrupper.toList()))
 
-        val brukerfralandgruppe31 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            foedeland = "AZE",
-            foedelandFulltNavn = "Aserbajdsjan",
-            landgruppe = "3",
-            hovedStatsborgerskap = Statsborgerskap("Norge", LocalDate.now(), null),
-        )
-
-        val brukerfralandgruppe32 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            foedeland = "SGP",
-            foedelandFulltNavn = "Singapore",
-            landgruppe = "3",
-            hovedStatsborgerskap = Statsborgerskap("Singapore", LocalDate.now(), null),
-        )
-
-        val brukerUkjentLandGruppe = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            hovedStatsborgerskap = Statsborgerskap("Norge", LocalDate.now(), null),
-        )
-
-        val liste = listOf(
-            brukerFraLandGruppe1,
-            brukerFraLandGruppe2,
-            brukerfralandgruppe31,
-            brukerfralandgruppe32,
-            brukerUkjentLandGruppe
-        )
-
-        skrivTilIndeksOgRefresh(liste)
-
-        val filterValgGr3 = getFiltervalgDefaults().copy(
-            landgruppe = listOf("LANDGRUPPE_3")
-        )
-
-        var response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgGr3,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(2)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().anyMatch { x -> x.foedelandFulltNavn == "Aserbajdsjan" })
-        org.junit.jupiter.api.Assertions.assertTrue(
-            (response.brukere.stream().anyMatch { x -> x.foedelandFulltNavn == "Singapore" })
-        )
-
-        val filterValgFoedelandNorge = getFiltervalgDefaults().copy(
-            foedeland = listOf("NOR")
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgFoedelandNorge,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().anyMatch { x -> x.foedelandFulltNavn == "Norge" })
-
-        val filterValgLandgruppeUkjent = getFiltervalgDefaults().copy(
-            landgruppe = listOf("LANDGRUPPE_UKJENT")
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgLandgruppeUkjent,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().noneMatch { x -> x.foedelandFulltNavn != null })
-
-        val filterValgLandgruppeUkjentOgTre = getFiltervalgDefaults().copy(
-            landgruppe = listOf("LANDGRUPPE_UKJENT", "LANDGRUPPE_3")
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgLandgruppeUkjentOgTre,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(3)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().filter { x -> x.foedelandFulltNavn != null }
-                .anyMatch { x -> x.foedelandFulltNavn == "Singapore" })
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().filter { x -> x.foedelandFulltNavn != null }
-                .anyMatch { x -> x.foedelandFulltNavn == "Aserbajdsjan" })
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().anyMatch { x -> x.foedelandFulltNavn == null })
+        assertTreff(landgruppefilter("LANDGRUPPE_3"), aserbadsjan, singapore)
+        assertTreff(landgruppefilter("LANDGRUPPE_UKJENT"), ukjentLandgruppe)
+        assertTreff(landgruppefilter("LANDGRUPPE_UKJENT", "LANDGRUPPE_3"), ukjentLandgruppe, aserbadsjan, singapore)
+        assertTreff(hentTreff(getFiltervalgDefaults().copy(foedeland = listOf("NOR"))), norge)
     }
 
     @Test
-    fun skal_hente_alle_brukere_med_bosted() {
-        val bruker1 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            kommunenummer = "10",
-            bydelsnummer = "1222",
-        )
+    fun `skal filtrere paa geografisk bosted med kommunenummer og bydelsnummer`() {
+        val kommune10Bydel1222 = lagBruker(enhet) { kommunenummer = "10"; bydelsnummer = "1222" }
+        val kommune12Bydel1233 = lagBruker(enhet) { kommunenummer = "12"; bydelsnummer = "1233" }
+        val kommune12Bydel1234 = lagBruker(enhet) { kommunenummer = "12"; bydelsnummer = "1234" }
+        val kommune10Bydel1010 = lagBruker(enhet) { kommunenummer = "10"; bydelsnummer = "1010" }
+        val ukjentBosted = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(kommune10Bydel1222, kommune12Bydel1233, kommune12Bydel1234, kommune10Bydel1010, ukjentBosted)
 
-        val bruker2 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            kommunenummer = "12",
-            bydelsnummer = "1233",
-        )
+        fun bostedfilter(vararg bosted: String) =
+            hentTreff(getFiltervalgDefaults().copy(geografiskBosted = bosted.toList()))
 
-        val bruker3 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            kommunenummer = "12",
-            bydelsnummer = "1234",
-        )
-
-        val bruker4 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            kommunenummer = "10",
-            bydelsnummer = "1010",
-        )
-
-        val brukerUkjentBosted = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-        )
-
-        val liste = listOf(bruker1, bruker2, bruker3, bruker4, brukerUkjentBosted)
-
-        skrivTilIndeksOgRefresh(liste)
-
-        val filterValgGeo10 = getFiltervalgDefaults().copy(
-            geografiskBosted = listOf("10")
-        )
-
-        var response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgGeo10,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(2)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .allMatch { x -> x.kommunenummer == "10" })
-
-        val filterValgGeo1233 = getFiltervalgDefaults().copy(
-            geografiskBosted = listOf("1233")
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgGeo1233,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .allMatch { x -> x.bydelsnummer == "1233" })
-
-        val filterValgGeoBegge = getFiltervalgDefaults().copy(
-            geografiskBosted = listOf("10", "1233")
-        )
-
-        response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValgGeoBegge,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(3)
-        Assertions.assertThat(
-            response.brukere.stream()
-                .filter { x ->
-                    x.kommunenummer.equals(
-                        "10",
-                        ignoreCase = true
-                    )
-                }.count()
-        )
-            .isEqualTo(2)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream()
-                .anyMatch { x ->
-                    x.bydelsnummer.equals(
-                        "1233",
-                        ignoreCase = true
-                    )
-                })
+        assertTreff(bostedfilter("10"), kommune10Bydel1222, kommune10Bydel1010)
+        assertTreff(bostedfilter("1233"), kommune12Bydel1233)
+        assertTreff(bostedfilter("10", "1233"), kommune10Bydel1222, kommune10Bydel1010, kommune12Bydel1233)
     }
 
-    private fun genererRandomBruker(
-        enhet: String, veilederId: String?
-    ): PortefoljebrukerOpensearchModell {
-        val bruker =
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().toString(),
-                fnr = randomFnr().get(),
-                oppfolging = true,
-                enhet_id = enhet,
-                egen_ansatt = false,
-                diskresjonskode = null,
-            )
+    private fun hentTreff(filtervalg: Filtervalg) = opensearchService.hentTreffForFiltervalg(enhet, filtervalg)
 
-        if (veilederId != null) {
-            bruker.veileder_id = veilederId
-        }
-        return bruker
+    companion object {
+        private const val TALESPRAAKTOLK = "TALESPRAAKTOLK"
+        private const val TEGNSPRAAKTOLK = "TEGNSPRAAKTOLK"
     }
 }

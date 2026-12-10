@@ -2,8 +2,6 @@ package no.nav.pto.veilarbportefolje.opensearch
 
 import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
 import no.nav.pto.veilarbportefolje.domene.EnsligeForsorgereOvergangsstonad
-import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
-import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.YtelseMapping
 import no.nav.pto.veilarbportefolje.domene.filtervalg.*
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
@@ -12,17 +10,13 @@ import no.nav.pto.veilarbportefolje.domene.opensearchmodell.UforetrygdForOpensea
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.UngdomsprogramForOpensearch
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomVeilederId
-import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.LocalDate
-import java.util.*
 
 class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
     private val opensearchService: OpensearchService,
@@ -40,31 +34,12 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
     @ParameterizedTest(name = "{0}")
     @MethodSource("ytelsefiltre")
     fun `ytelsefilter skal kun returnere brukere med riktig ytelse`(case: Ytelsecase) {
-        val treff = case.treff.map(::lagBruker)
-        val ikkeTreff = case.ikkeTreff.map(::lagBruker)
+        val treff = case.treff.map { lagBruker(enhet, veileder, it) }
+        val ikkeTreff = case.ikkeTreff.map { lagBruker(enhet, veileder, it) }
         skrivTilIndeksOgRefresh(treff + ikkeTreff)
 
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            enhet,
-            Optional.of(veileder),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            case.filtervalg,
-            null,
-            null
-        )
-
-        assertThat(response.antall).isEqualTo(treff.size)
-        assertThat(response.brukere.map { it.fnr }).containsExactlyInAnyOrderElementsOf(treff.map { it.fnr })
+        assertTreff(opensearchService.hentTreffForFiltervalg(enhet, case.filtervalg, veileder), treff)
     }
-
-    private fun lagBruker(oppsett: PortefoljebrukerOpensearchModell.() -> Unit) = PortefoljebrukerOpensearchModell(
-        aktoer_id = randomAktorId().get(),
-        fnr = randomFnr().toString(),
-        oppfolging = true,
-        enhet_id = enhet,
-        veileder_id = veileder,
-    ).apply(oppsett)
 
     class Ytelsecase(
         private val navn: String,

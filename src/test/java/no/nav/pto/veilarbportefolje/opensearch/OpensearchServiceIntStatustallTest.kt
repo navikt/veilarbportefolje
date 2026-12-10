@@ -1,437 +1,61 @@
 package no.nav.pto.veilarbportefolje.opensearch
 
-import no.nav.common.auth.context.AuthContext
-import no.nav.common.auth.context.AuthContextHolder
-import no.nav.common.auth.context.UserRole
 import no.nav.common.types.identer.EnhetId
-import no.nav.common.utils.fn.UnsafeSupplier
 import no.nav.pto.veilarbportefolje.client.VeilarbVeilederClient
 import no.nav.pto.veilarbportefolje.domene.Statustall
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.opensearch.domene.StatustallResponse.StatustallAggregationKey
-import no.nav.pto.veilarbportefolje.util.DateUtils
+import no.nav.pto.veilarbportefolje.util.DateUtils.toIsoUTC
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.generateJWT
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomVeilederId
-import org.assertj.core.api.Assertions
-import org.junit.jupiter.api.BeforeEach
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers
-import org.mockito.Mockito
+import org.mockito.Mockito.doReturn
 import org.springframework.beans.factory.annotation.Autowired
-import java.lang.reflect.Field
 import java.time.LocalDateTime
-import java.util.*
 
 class OpensearchServiceIntStatustallTest @Autowired constructor(
     private val opensearchService: OpensearchService,
-    private val authContextHolder: AuthContextHolder
+    private val veilarbVeilederClient: VeilarbVeilederClient,
 ) : EndToEndTest() {
-    @Autowired
-    private lateinit var veilarbVeilederClient: VeilarbVeilederClient
-    private lateinit var TEST_ENHET: String
-    private lateinit var TEST_VEILEDER_0: String
-    private lateinit var TEST_VEILEDER_1: String
-    private lateinit var TEST_VEILEDER_2: String
-    private lateinit var TEST_VEILEDER_3: String
-
-    @BeforeEach
-    fun setup() {
-        TEST_ENHET = randomNavKontor().value
-        TEST_VEILEDER_0 = randomVeilederId().value!!
-        TEST_VEILEDER_1 = randomVeilederId().value!!
-        TEST_VEILEDER_2 = randomVeilederId().value!!
-        TEST_VEILEDER_3 = randomVeilederId().value!!
-
-        val veilederePaEnhet = listOf(TEST_VEILEDER_0, TEST_VEILEDER_1, TEST_VEILEDER_2, TEST_VEILEDER_3)
-        Mockito.doReturn(veilederePaEnhet).`when`(veilarbVeilederClient)
-            .hentVeilederePaaEnhet(EnhetId.of(TEST_ENHET))
-
-    }
 
     @Test
-    fun skal_hente_riktige_statustall_for_veileder() {
-        listOf(
-            TEST_VEILEDER_0,
-            TEST_VEILEDER_1,
-            TEST_VEILEDER_2,
-            TEST_VEILEDER_3
-        )
+    fun `statustall skal telle alle brukere uavhengig av diskresjonskode og skjerming`() {
+        val enhet = randomNavKontor().value
+        val veileder = randomVeilederId().value!!
+        val annenVeileder = randomVeilederId().value!!
+        doReturn(listOf(veileder, annenVeileder)).`when`(veilarbVeilederClient).hentVeilederePaaEnhet(EnhetId.of(enhet))
 
-        val kode6Bruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            "6",
-            false
+        val skjerminger: List<PortefoljebrukerOpensearchModell.() -> Unit> = listOf(
+            {},
+            { diskresjonskode = "6" },
+            { diskresjonskode = "7" },
+            { egen_ansatt = true },
+            { diskresjonskode = "7"; egen_ansatt = true },
         )
-        val kode6BrukerMedTilordnetVeileder = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            "6",
-            false
-        )
-        val kode6BrukerSomVenterPaSvarFraNav = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_1,
-            "6",
-            false
-        )
-        kode6BrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val kode7Bruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            "7",
-            false
-        )
-        val kode7BrukerMedTilordnetVeileder = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            "7",
-            false
-        )
-        val kode7BrukerSomVenterPaSvarFraNav = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_1,
-            "7",
-            false
-        )
-        kode7BrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val egenAnsattBruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            null,
-            true
-        )
-        val egenAnsattBrukerMedTilordnetVeileder = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            null,
-            true
-        )
-        val egenAnsattBrukerSomVenterPaSvarFraNav = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_1,
-            null,
-            true
-        )
-        egenAnsattBrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val egenAnsattOgKode7Bruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            "7",
-            true
-        )
-        val egenAnsattOgKode7BrukerMedTilordnetVeileder = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            "7",
-            true
-        )
-        val egenAnsattOgKode7BrukerSomVenterPaSvarFraNav =
-            genererRandomBruker(
-                TEST_ENHET,
-                TEST_VEILEDER_1,
-                "7",
-                true
+        val brukere = skjerminger.flatMap { skjerming ->
+            listOf(
+                lagBruker(enhet, oppsett = skjerming),
+                lagBruker(enhet, veileder) { skjerming(); venterpasvarfranav = toIsoUTC(LocalDateTime.now()) },
+                lagBruker(enhet, annenVeileder, skjerming),
             )
-        egenAnsattOgKode7BrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val tilfeldigFordeltBruker = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            null,
-            false
-        )
-        val tilfeldigUfordeltBruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            null,
-            false
-        )
-        val tilfeldigBrukerSomVenterPaSvarFraNav = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            null,
-            false
-        )
-        tilfeldigBrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val brukere = listOf(
-            kode6Bruker,
-            kode6BrukerMedTilordnetVeileder,
-            kode6BrukerSomVenterPaSvarFraNav,
-            kode7Bruker,
-            kode7BrukerMedTilordnetVeileder,
-            kode7BrukerSomVenterPaSvarFraNav,
-            egenAnsattBruker,
-            egenAnsattBrukerMedTilordnetVeileder,
-            egenAnsattBrukerSomVenterPaSvarFraNav,
-            egenAnsattOgKode7Bruker,
-            egenAnsattOgKode7BrukerMedTilordnetVeileder,
-            egenAnsattOgKode7BrukerSomVenterPaSvarFraNav,
-            tilfeldigFordeltBruker,
-            tilfeldigUfordeltBruker,
-            tilfeldigBrukerSomVenterPaSvarFraNav
-        )
-
+        }
         skrivTilIndeksOgRefresh(brukere)
 
-        val responsNyttEndepunkt: Statustall = authContextHolder.withContext(
-            AuthContext(UserRole.INTERN, generateJWT(TEST_VEILEDER_0)),
-            UnsafeSupplier {
-                opensearchService.hentStatustallForVeilederPortefolje(
-                    TEST_VEILEDER_0,
-                    TEST_ENHET
-                )
-            }
-        )
+        val veilederStatustall = opensearchService.hentStatustallForVeilederPortefolje(veileder, enhet)
+        assertThat(veilederStatustall.totalt).isEqualTo(5)
+        assertThat(veilederStatustall.venterPaSvarFraNAV).isEqualTo(5)
 
-        Assertions.assertThat(responsNyttEndepunkt.totalt).isEqualTo(6)
-        Assertions.assertThat(responsNyttEndepunkt.venterPaSvarFraNAV).isEqualTo(1)
+        val enhetStatustall = opensearchService.hentStatusTallForEnhetPortefolje(enhet)
+        assertThat(enhetStatustall.totalt).isEqualTo(15)
+        assertThat(enhetStatustall.venterPaSvarFraNAV).isEqualTo(5)
+        assertThat(enhetStatustall.ufordelteBrukere).isEqualTo(5)
     }
 
     @Test
-    fun skal_telle_alle_brukere_paa_enhet_uavhengig_av_brukerinnsyn_tilganger() {
-        listOf(
-            TEST_VEILEDER_0,
-            TEST_VEILEDER_1,
-            TEST_VEILEDER_2,
-            TEST_VEILEDER_3
-        )
-
-        val kode6Bruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            "6",
-            false
-        )
-        val kode6BrukerMedTilordnetVeileder = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            "6",
-            false
-        )
-        val kode6BrukerSomVenterPaSvarFraNav = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_1,
-            "6",
-            false
-        )
-        kode6BrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val kode7Bruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            "7",
-            false
-        )
-        val kode7BrukerMedTilordnetVeileder = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            "7",
-            false
-        )
-        val kode7BrukerSomVenterPaSvarFraNav = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_1,
-            "7",
-            false
-        )
-        kode7BrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val egenAnsattBruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            null,
-            true
-        )
-        val egenAnsattBrukerMedTilordnetVeileder = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            null,
-            true
-        )
-        val egenAnsattBrukerSomVenterPaSvarFraNav = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_1,
-            null,
-            true
-        )
-        egenAnsattBrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val egenAnsattOgKode7Bruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            "7",
-            true
-        )
-        val egenAnsattOgKode7BrukerMedTilordnetVeileder = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            "7",
-            true
-        )
-        val egenAnsattOgKode7BrukerSomVenterPaSvarFraNav =
-            genererRandomBruker(
-                TEST_ENHET,
-                TEST_VEILEDER_1,
-                "7",
-                true
-            )
-        egenAnsattOgKode7BrukerSomVenterPaSvarFraNav.venterpasvarfranav = DateUtils.toIsoUTC(LocalDateTime.now())
-
-        val tilfeldigFordeltBruker = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            null,
-            false
-        )
-        val tilfeldigUfordeltBruker = genererRandomBruker(
-            TEST_ENHET,
-            null,
-            null,
-            false
-        )
-        val tilfeldigBrukerSomVenterPaSvarFraNav = genererRandomBruker(
-            TEST_ENHET,
-            TEST_VEILEDER_0,
-            null,
-            false
-        )
-        tilfeldigBrukerSomVenterPaSvarFraNav.venterpasvarfranav =
-            DateUtils.toIsoUTC(LocalDateTime.now())
-
-
-        val brukere = listOf(
-            kode6Bruker,
-            kode6BrukerMedTilordnetVeileder,
-            kode6BrukerSomVenterPaSvarFraNav,
-            kode7Bruker,
-            kode7BrukerMedTilordnetVeileder,
-            kode7BrukerSomVenterPaSvarFraNav,
-            egenAnsattBruker,
-            egenAnsattBrukerMedTilordnetVeileder,
-            egenAnsattBrukerSomVenterPaSvarFraNav,
-            egenAnsattOgKode7Bruker,
-            egenAnsattOgKode7BrukerMedTilordnetVeileder,
-            egenAnsattOgKode7BrukerSomVenterPaSvarFraNav,
-            tilfeldigFordeltBruker,
-            tilfeldigUfordeltBruker,
-            tilfeldigBrukerSomVenterPaSvarFraNav
-        )
-
-        skrivTilIndeksOgRefresh(brukere)
-
-        val responsMedBrukerinnsyn: Statustall = authContextHolder.withContext(
-            AuthContext(UserRole.INTERN, generateJWT(TEST_VEILEDER_0)),
-            UnsafeSupplier {
-                opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
-            }
-        )
-
-        Assertions.assertThat(responsMedBrukerinnsyn.totalt).isEqualTo(15)
-        Assertions.assertThat(responsMedBrukerinnsyn.venterPaSvarFraNAV).isEqualTo(5)
-    }
-
-    @Test
-    fun skal_hente_riktige_statustall_for_enhet() {
-        val brukerUtenVeileder = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().get(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-        )
-
-        val brukerMedVeileder = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().get(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            veileder_id = TEST_VEILEDER_0,
-        )
-
-        val liste = listOf(brukerMedVeileder, brukerUtenVeileder)
-
-        skrivTilIndeksOgRefresh(liste)
-
-        Mockito.`when`<List<String>>(veilarbVeilederClient.hentVeilederePaaEnhet(ArgumentMatchers.any()))
-            .thenReturn(listOf(TEST_VEILEDER_0))
-
-        val statustallForBrukereSomVeilederHarInnsynsrettPaa = opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
-
-        Assertions.assertThat(statustallForBrukereSomVeilederHarInnsynsrettPaa.ufordelteBrukere).isEqualTo(1)
-    }
-
-    @Test
-    fun skal_mappe_statustall_for_samtlige_aggregation_keys() {
-        val brukerUtenVeileder = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().get(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-        )
-
-        val brukerMedVeileder = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().get(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            veileder_id = TEST_VEILEDER_0,
-        )
-
-        val liste = listOf(brukerMedVeileder, brukerUtenVeileder)
-
-        skrivTilIndeksOgRefresh(liste)
-
-        val veilederStatustall = opensearchService.hentStatustallForVeilederPortefolje(
-            TEST_VEILEDER_0,
-            TEST_ENHET
-        )
-        val enhetStatustallForBrukereSomVeilederHarInnsynsrettPaa = opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
-
-        Arrays.stream(StatustallAggregationKey.entries.toTypedArray())
-            .forEach { key: StatustallAggregationKey ->
-                org.junit.jupiter.api.Assertions.assertDoesNotThrow<Field> {
-                    veilederStatustall.javaClass.getDeclaredField(
-                        key.key
-                    )
-                }
-                org.junit.jupiter.api.Assertions.assertDoesNotThrow<Field> {
-                    enhetStatustallForBrukereSomVeilederHarInnsynsrettPaa.javaClass.getDeclaredField(
-                        key.key
-                    )
-                }
-            }
-    }
-
-    private fun genererRandomBruker(
-        enhet: String, veilederId: String?, diskresjonskode: String?, egenAnsatt: Boolean
-    ): PortefoljebrukerOpensearchModell {
-        val bruker = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().get(),
-            oppfolging = true,
-            enhet_id = enhet,
-        )
-
-        if (veilederId != null) {
-            bruker.veileder_id = veilederId
-        }
-
-        if (diskresjonskode != null) {
-            bruker.diskresjonskode = diskresjonskode
-        }
-
-        if (egenAnsatt) {
-            bruker.egen_ansatt = true
-        }
-
-        return bruker
+    fun `alle aggregeringsnokler skal ha et tilsvarende felt i Statustall`() {
+        assertThat(Statustall::class.java.declaredFields.map { it.name })
+            .containsAll(StatustallAggregationKey.entries.map { it.key })
     }
 }

@@ -4,7 +4,6 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearch
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent.Gruppe
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
 import org.assertj.core.api.Assertions.assertThat
@@ -41,7 +40,7 @@ class OpensearchServiceIntHentBrukereMedFnrTest @Autowired constructor(
         val historiskFnr = randomFnr().toString()
         lagreIdenter(bruker, historiskeFnr = listOf(historiskFnr))
 
-        skrivTilIndeksOgRefresh(listOf(bruker))
+        skrivTilIndeksOgRefresh(bruker)
 
         val resultat = opensearchService.hentBrukereMedFnr(listOf(historiskFnr))
 
@@ -62,7 +61,7 @@ class OpensearchServiceIntHentBrukereMedFnrTest @Autowired constructor(
             )
         )
 
-        skrivTilIndeksOgRefresh(listOf(bruker))
+        skrivTilIndeksOgRefresh(bruker)
 
         val resultat = opensearchService.hentBrukereMedFnr(listOf(aktivtFnr))
 
@@ -74,12 +73,6 @@ class OpensearchServiceIntHentBrukereMedFnrTest @Autowired constructor(
     fun skal_returnere_tom_liste_naar_ingen_fnr() {
         assertThat(opensearchService.hentBrukereMedFnr(emptyList())).isEmpty()
     }
-
-    private fun lagBruker(enhet: String) = PortefoljebrukerOpensearchModell(
-        aktoer_id = randomAktorId().get(),
-        fnr = randomFnr().toString(),
-        enhet_id = enhet,
-    )
 
     private fun lagreIdenter(bruker: PortefoljebrukerOpensearchModell, historiskeFnr: List<String> = emptyList()) {
         pdlIdentRepository.upsertIdenter(

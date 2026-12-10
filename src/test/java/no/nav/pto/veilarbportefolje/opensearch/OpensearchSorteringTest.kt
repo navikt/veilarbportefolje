@@ -37,8 +37,6 @@ import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakstype
 import no.nav.pto.veilarbportefolje.tiltakspenger.domene.TiltakspengerRettighet
 import no.nav.pto.veilarbportefolje.util.DateUtils.toIsoUTC
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
 import no.nav.pto.veilarbportefolje.vedtakstotte.Hovedmal
 import no.nav.pto.veilarbportefolje.vedtakstotte.Innsatsgruppe
@@ -102,9 +100,9 @@ class OpensearchSorteringTest @Autowired constructor(
     @ParameterizedTest(name = "{0}")
     @MethodSource("sorteringerSomKreverFilter")
     fun `sortering som avhenger av valgt filter`(case: Sorteringscase) {
-        val lav = bruker(oppsett = case.lavVerdi)
-        val hoy = bruker(oppsett = case.hoyVerdi)
-        skrivOgVent(hoy, lav)
+        val lav = lagBruker(enhet, oppsett = case.lavVerdi)
+        val hoy = lagBruker(enhet, oppsett = case.hoyVerdi)
+        skrivTilIndeksOgRefresh(hoy, lav)
 
         assertThat(hentFnr(case.felt, STIGENDE, case.filtervalg)).containsExactly(lav.fnr, hoy.fnr)
         assertThat(hentFnr(case.felt, SYNKENDE, case.filtervalg)).containsExactly(hoy.fnr, lav.fnr)
@@ -112,10 +110,10 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `skal sortere pa aktorId nar sorteringsfelt ikke er satt`() {
-        val bruker3 = bruker(aktoerId = "3000000000000")
-        val bruker1 = bruker(aktoerId = "1000000000000")
-        val bruker2 = bruker(aktoerId = "2000000000000")
-        skrivOgVent(bruker3, bruker1, bruker2)
+        val bruker3 = lagBruker(enhet) { aktoer_id = "3000000000000" }
+        val bruker1 = lagBruker(enhet) { aktoer_id = "1000000000000" }
+        val bruker2 = lagBruker(enhet) { aktoer_id = "2000000000000" }
+        skrivTilIndeksOgRefresh(bruker3, bruker1, bruker2)
 
         val resultat = hentFnr(Sorteringsfelt.IKKE_SATT, Sorteringsrekkefolge.IKKE_SATT)
 
@@ -124,9 +122,9 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `skal sortere pa aktorId stigende nar flere brukere har lik verdi`() {
-        val bruker2 = bruker(aktoerId = "2000000000000") { etternavn = "Lik" }
-        val bruker1 = bruker(aktoerId = "1000000000000") { etternavn = "Lik" }
-        skrivOgVent(bruker2, bruker1)
+        val bruker2 = lagBruker(enhet) { aktoer_id = "2000000000000"; etternavn = "Lik" }
+        val bruker1 = lagBruker(enhet) { aktoer_id = "1000000000000"; etternavn = "Lik" }
+        skrivTilIndeksOgRefresh(bruker2, bruker1)
 
         assertThat(hentFnr(Sorteringsfelt.ETTERNAVN, STIGENDE)).containsExactly(bruker1.fnr, bruker2.fnr)
         assertThat(hentFnr(Sorteringsfelt.ETTERNAVN, SYNKENDE)).containsExactly(bruker1.fnr, bruker2.fnr)
@@ -135,9 +133,9 @@ class OpensearchSorteringTest @Autowired constructor(
     @ParameterizedTest(name = "{0}")
     @MethodSource("standardsorteringer")
     fun `standardsortering basert pa valgt filter`(case: Sorteringscase) {
-        val tidlig = bruker(aktoerId = "2000000000000", oppsett = case.lavVerdi)
-        val sen = bruker(aktoerId = "1000000000000", oppsett = case.hoyVerdi)
-        skrivOgVent(sen, tidlig)
+        val tidlig = lagBruker(enhet, oppsett = case.lavVerdi).apply { aktoer_id = "2000000000000" }
+        val sen = lagBruker(enhet, oppsett = case.hoyVerdi).apply { aktoer_id = "1000000000000" }
+        skrivTilIndeksOgRefresh(sen, tidlig)
 
         val resultat = hentFnr(Sorteringsfelt.IKKE_SATT, Sorteringsrekkefolge.IKKE_SATT, case.filtervalg)
 
@@ -146,21 +144,21 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `valgte aktiviteter - sorterer pa tidligste utlopsdato blant valgte aktiviteter`() {
-        val tidligst = bruker {
+        val tidligst = lagBruker(enhet) {
             aktiviteter = setOf("egen", "mote")
             aktivitet_egen_utlopsdato = toIsoUTC(SEN)
             aktivitet_mote_utlopsdato = toIsoUTC(TIDLIG)
         }
-        val senest = bruker {
+        val senest = lagBruker(enhet) {
             aktiviteter = setOf("egen")
             aktivitet_egen_utlopsdato = toIsoUTC(MIDT)
         }
-        val utenUtlopsdato = bruker {
+        val utenUtlopsdato = lagBruker(enhet) {
             aktiviteter = setOf("egen")
             aktivitet_egen_utlopsdato = null
             aktivitet_mote_utlopsdato = null
         }
-        skrivOgVent(utenUtlopsdato, senest, tidligst)
+        skrivTilIndeksOgRefresh(utenUtlopsdato, senest, tidligst)
         val filtervalg = getFiltervalgDefaults().copy(
             aktiviteterForenklet = listOf(AktivitetFilterverdier.EGEN, AktivitetFilterverdier.MOTE)
         )
@@ -173,13 +171,13 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `i avtalt aktivitet - sorterer pa tidligste utlopsdato blant alle aktiviteter`() {
-        val tidligst = bruker {
+        val tidligst = lagBruker(enhet) {
             aktivitet_egen_utlopsdato = toIsoUTC(SEN)
             aktivitet_mote_utlopsdato = toIsoUTC(TIDLIG)
         }
-        val senest = bruker { aktivitet_egen_utlopsdato = toIsoUTC(MIDT) }
-        val utenAktivitet = bruker()
-        skrivOgVent(utenAktivitet, senest, tidligst)
+        val senest = lagBruker(enhet) { aktivitet_egen_utlopsdato = toIsoUTC(MIDT) }
+        val utenAktivitet = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(utenAktivitet, senest, tidligst)
 
         assertThat(hentFnr(Sorteringsfelt.I_AVTALT_AKTIVITET, STIGENDE))
             .containsExactly(tidligst.fnr, senest.fnr, utenAktivitet.fnr)
@@ -189,13 +187,13 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `aap rettighetsperiode - sorterer pa hoyeste av maxtid og unntak`() {
-        val hoyesteUnntak = bruker {
+        val hoyesteUnntak = lagBruker(enhet) {
             aapmaxtiduke = 5
             aapunntakukerigjen = 20
         }
-        val kunMaxtid = bruker { aapmaxtiduke = 10 }
-        val utenAap = bruker()
-        skrivOgVent(hoyesteUnntak, kunMaxtid, utenAap)
+        val kunMaxtid = lagBruker(enhet) { aapmaxtiduke = 10 }
+        val utenAap = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(hoyesteUnntak, kunMaxtid, utenAap)
 
         assertThat(hentFnr(Sorteringsfelt.AAP_RETTIGHETSPERIODE, STIGENDE))
             .containsExactly(utenAap.fnr, kunMaxtid.fnr, hoyesteUnntak.fnr)
@@ -205,20 +203,20 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `aap vurderingsfrist ordinar - dato for maxtid, brukere uten noen av delene forst`() {
-        val senDato = bruker {
+        val senDato = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_MAXTID.name
             aapordinerutlopsdato = SEN_DATO
         }
-        val tidligDato = bruker {
+        val tidligDato = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_MAXTID.name
             aapordinerutlopsdato = TIDLIG_DATO
         }
-        val kunMaxtid = bruker {
+        val kunMaxtid = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_MAXTID.name
             aapmaxtiduke = 10
         }
-        val utenDatoOgMaxtid = bruker { ytelse = YtelseMapping.AAP_MAXTID.name }
-        skrivOgVent(senDato, tidligDato, kunMaxtid, utenDatoOgMaxtid)
+        val utenDatoOgMaxtid = lagBruker(enhet) { ytelse = YtelseMapping.AAP_MAXTID.name }
+        skrivTilIndeksOgRefresh(senDato, tidligDato, kunMaxtid, utenDatoOgMaxtid)
         val filtervalg = getFiltervalgDefaults().copy(ytelseAapArena = listOf(YtelseAapArena.HAR_AAP_ORDINAR))
 
         assertThat(hentFnr(Sorteringsfelt.AAP_VURDERINGSFRIST, STIGENDE, filtervalg))
@@ -227,16 +225,16 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `aap vurderingsfrist unntak - sorterer pa utlopsdato, brukere uten dato forst`() {
-        val senDato = bruker {
+        val senDato = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_UNNTAK.name
             utlopsdato = toIsoUTC(SEN)
         }
-        val tidligDato = bruker {
+        val tidligDato = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_UNNTAK.name
             utlopsdato = toIsoUTC(TIDLIG)
         }
-        val utenDato = bruker { ytelse = YtelseMapping.AAP_UNNTAK.name }
-        skrivOgVent(senDato, tidligDato, utenDato)
+        val utenDato = lagBruker(enhet) { ytelse = YtelseMapping.AAP_UNNTAK.name }
+        skrivTilIndeksOgRefresh(senDato, tidligDato, utenDato)
         val filtervalg = getFiltervalgDefaults().copy(ytelseAapArena = listOf(YtelseAapArena.HAR_AAP_UNNTAK))
 
         assertThat(hentFnr(Sorteringsfelt.AAP_VURDERINGSFRIST, STIGENDE, filtervalg))
@@ -245,11 +243,11 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `dagpenger stans - lopende dagpenger regnes som langt frem i tid, uten dagpenger alltid sist`() {
-        val tidligStans = bruker { dagpenger = DagpengerForOpensearch(harDagpenger = true, datoStans = TIDLIG_DATO) }
-        val senStans = bruker { dagpenger = DagpengerForOpensearch(harDagpenger = true, datoStans = SEN_DATO) }
-        val lopende = bruker { dagpenger = DagpengerForOpensearch(harDagpenger = true) }
-        val utenDagpenger = bruker()
-        skrivOgVent(utenDagpenger, lopende, senStans, tidligStans)
+        val tidligStans = lagBruker(enhet) { dagpenger = DagpengerForOpensearch(harDagpenger = true, datoStans = TIDLIG_DATO) }
+        val senStans = lagBruker(enhet) { dagpenger = DagpengerForOpensearch(harDagpenger = true, datoStans = SEN_DATO) }
+        val lopende = lagBruker(enhet) { dagpenger = DagpengerForOpensearch(harDagpenger = true) }
+        val utenDagpenger = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(utenDagpenger, lopende, senStans, tidligStans)
 
         assertThat(hentFnr(Sorteringsfelt.DAGPENGER_STANS, STIGENDE))
             .containsExactly(tidligStans.fnr, senStans.fnr, lopende.fnr, utenDagpenger.fnr)
@@ -270,8 +268,8 @@ class OpensearchSorteringTest @Autowired constructor(
             "A" to barn(null, null, null),
             "B" to barn(null, null, "6", "19"),
             "C" to barn(null, "7", "7", "7", "7"),
-        ).map { (navn, barn) -> navn to bruker { barn_under_18_aar = barn } }.toMap()
-        skrivOgVent(*brukere.values.toTypedArray())
+        ).map { (navn, barn) -> navn to lagBruker(enhet) { barn_under_18_aar = barn } }.toMap()
+        skrivTilIndeksOgRefresh(brukere.values.toList())
         val filtervalg = getFiltervalgDefaults().copy(barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR))
 
         val resultat = hentFnr(Sorteringsfelt.BARN_UNDER_18_AR, STIGENDE, filtervalg)
@@ -282,7 +280,7 @@ class OpensearchSorteringTest @Autowired constructor(
     @Test
     fun `alle sorteringsfelt skal kunne brukes i begge rekkefolger`() {
         val alleCaser = feltsorteringer() + datosorteringer() + datosorteringerMedTommeForst()
-        skrivOgVent(*alleCaser.map { bruker(oppsett = it.lavVerdi) }.toTypedArray())
+        skrivTilIndeksOgRefresh(alleCaser.map { lagBruker(enhet, oppsett = it.lavVerdi) })
 
         val feilendeSorteringsfelt = Sorteringsfelt.entries.flatMap { felt ->
             listOf(STIGENDE, SYNKENDE).mapNotNull { rekkefolge ->
@@ -294,28 +292,20 @@ class OpensearchSorteringTest @Autowired constructor(
     }
 
     private fun skrivLavHoyOgUten(case: Sorteringscase): Triple<Bruker, Bruker, Bruker> {
-        val lav = bruker(oppsett = case.lavVerdi)
-        val hoy = bruker(oppsett = case.hoyVerdi)
-        val uten = bruker()
-        skrivOgVent(uten, hoy, lav)
+        val lav = lagBruker(enhet, oppsett = case.lavVerdi)
+        val hoy = lagBruker(enhet, oppsett = case.hoyVerdi)
+        val uten = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(uten, hoy, lav)
         return Triple(lav, hoy, uten)
     }
 
-    private fun bruker(aktoerId: String = randomAktorId().get(), oppsett: Bruker.() -> Unit = {}) = Bruker(
-        aktoer_id = aktoerId,
-        fnr = randomFnr().get(),
-        oppfolging = true,
-        enhet_id = enhet,
-    ).apply(oppsett)
-
-    private fun skrivOgVent(vararg brukere: Bruker) = skrivTilIndeksOgRefresh(brukere.toList())
 
     private fun hentFnr(
         felt: Sorteringsfelt,
         rekkefolge: Sorteringsrekkefolge,
         filtervalg: Filtervalg = getFiltervalgDefaults()
     ): List<String?> =
-        opensearchService.hentUsensurerteBrukereFraIndeks(enhet, Optional.empty(), rekkefolge, felt, filtervalg, null, null)
+        opensearchService.hentTreffForFiltervalg(enhet, filtervalg, sorteringsfelt = felt, rekkefolge = rekkefolge)
             .brukere.map { it.fnr }
 
     class Sorteringscase(
