@@ -20,35 +20,16 @@ class PortefoljeindekseringStatusRepository(
     private val db: JdbcTemplate,
 ) {
     /**
-     * Synkroniserer statustabellen mot aktive brukere i OPPFOLGING_DATA:
-     * 1) Sletter brukere som ikke lenger er under oppfølging.
-     * 2) Resetter eksisterende brukere til UBEHANDLET med ANTALL_FORSOK = 0.
-     * 3) Setter inn nye brukere fra OPPFOLGING_DATA som UBEHANDLET.
+     * Nullstiller og fyller statustabellen på nytt med alle aktive personer i `OPPFOLGING_DATA`
+     * (`OPPFOLGING = TRUE`) i én transaksjon.
+     *
+     * Bruker `TRUNCATE TABLE` etterfulgt av `INSERT` fremfor `DELETE` + masse-`UPDATE`, slik at
+     * tabellen ikke bygger opp dead tuples mellom kjøringer og `RAD_OPPRETTET` alltid gjenspeiler
+     * oppstartstidspunktet for gjeldende kjøring.
      */
     @Transactional
     fun synkAktiveBrukere() {
-        db.update(
-            """
-            DELETE FROM PORTEFOLJEINDEKSERING_STATUS s
-            WHERE NOT EXISTS (
-                SELECT 1
-                FROM OPPFOLGING_DATA o
-                WHERE o.AKTOERID = s.AKTORID
-                  AND o.OPPFOLGING = TRUE
-            )
-            """.trimIndent(),
-        )
-
-        db.update(
-            """
-            UPDATE PORTEFOLJEINDEKSERING_STATUS
-            SET STATUS = ?,
-                ANTALL_FORSOK = 0,
-                SIST_FEILTYPE = NULL,
-                RAD_SIST_OPPDATERT = CURRENT_TIMESTAMP
-            """.trimIndent(),
-            IndekseringStatus.UBEHANDLET.name,
-        )
+        db.execute("TRUNCATE TABLE PORTEFOLJEINDEKSERING_STATUS")
 
         db.update(
             """
@@ -56,11 +37,6 @@ class PortefoljeindekseringStatusRepository(
             SELECT o.AKTOERID, ?, 0
             FROM OPPFOLGING_DATA o
             WHERE o.OPPFOLGING = TRUE
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM PORTEFOLJEINDEKSERING_STATUS s
-                  WHERE s.AKTORID = o.AKTOERID
-              )
             """.trimIndent(),
             IndekseringStatus.UBEHANDLET.name,
         )
