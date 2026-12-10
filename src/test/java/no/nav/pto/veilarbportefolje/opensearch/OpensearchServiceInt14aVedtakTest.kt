@@ -1,25 +1,23 @@
 package no.nav.pto.veilarbportefolje.opensearch
 
-import no.nav.common.types.identer.Fnr
 import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
 import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
+import no.nav.pto.veilarbportefolje.domene.filtervalg.Filtervalg
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.gjeldende14aVedtak.GjeldendeVedtak14a
-import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14aVedtakForBruker
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomVeilederId
 import no.nav.pto.veilarbportefolje.vedtakstotte.Hovedmal
 import no.nav.pto.veilarbportefolje.vedtakstotte.Innsatsgruppe
-import org.assertj.core.api.Assertions
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.*
 
@@ -27,446 +25,111 @@ class OpensearchServiceInt14aVedtakTest @Autowired constructor(
     private val opensearchService: OpensearchService,
 ) : EndToEndTest() {
 
-    private lateinit var TEST_ENHET: String
-    private lateinit var TEST_VEILEDER_0: String
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("vedtak14aFiltre")
+    fun `14a-filter skal kun returnere brukere med riktig utkast eller vedtak`(case: Vedtak14aCase) {
+        val enhet = randomNavKontor().value
+        val brukere = Testbruker.entries.associateWith { testbruker ->
+            PortefoljebrukerOpensearchModell(
+                fnr = randomFnr().get(),
+                aktoer_id = randomAktorId().get(),
+                enhet_id = enhet,
+                oppfolging = true,
+            ).apply(testbruker.oppsett)
+        }
+        skrivTilIndeksOgRefresh(brukere.values.toList())
 
-    @BeforeEach
-    fun setup() {
-        TEST_ENHET = randomNavKontor().value
-        TEST_VEILEDER_0 = randomVeilederId().value!!
-    }
-
-    @Test
-    fun skal_hente_alle_brukere_som_har_vedtak() {
-        val utcDato = "2024-06-01T12:00:00Z"
-        val brukerMedVedtak = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            utkast_14a_status = "Utkast",
-            utkast_14a_ansvarlig_veileder = "BVeileder",
-            utkast_14a_status_endret = utcDato
-        )
-
-        val brukerMedVedtak1 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            utkast_14a_status = "Venter på tilbakemelding",
-            utkast_14a_ansvarlig_veileder = "CVeileder",
-            utkast_14a_status_endret = utcDato
-        )
-
-        val brukerMedVedtak2 = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            utkast_14a_status = "Venter på tilbakemelding",
-            utkast_14a_ansvarlig_veileder = "AVeileder",
-            utkast_14a_status_endret = utcDato
-        )
-
-        val brukerUtenVedtak = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            ny_for_veileder = false,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("egen"),
-        )
-
-        val liste = listOf(
-            brukerMedVedtak,
-            brukerMedVedtak1,
-            brukerMedVedtak2,
-            brukerUtenVedtak
-        )
-
-        skrivTilIndeksOgRefresh(liste)
-
-        val filterValg = getFiltervalgDefaults().copy(
-            ferdigfilterListe = listOf(Brukerstatus.UNDER_VURDERING)
-        )
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
+        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
+            enhet,
             Optional.empty(),
             Sorteringsrekkefolge.STIGENDE,
             Sorteringsfelt.IKKE_SATT,
-            filterValg,
+            case.filtervalg,
             null,
             null
         )
 
-        Assertions.assertThat(response.antall).isEqualTo(3)
-        Assertions.assertThat(response.brukere).extracting<String> { it.fnr }
-            .containsExactlyInAnyOrder(
-                brukerMedVedtak.fnr,
-                brukerMedVedtak1.fnr,
-                brukerMedVedtak2.fnr,
-            )
+        assertThat(respons.antall).isEqualTo(case.forventet.size)
+        assertThat(respons.brukere.map { it.fnr })
+            .containsExactlyInAnyOrderElementsOf(case.forventet.map { brukere.getValue(it).fnr })
     }
 
-    @Test
-    fun skal_hente_brukere_med_gjeldendeVedtak14a() {
-        val brukerMedSiste14aVedtakFnr = randomFnr()
-        val brukerUtenSiste14aVedtakFnr = randomFnr()
-        val brukerMedSiste14aVedtakAktorId = randomAktorId()
-        val brukerUtenSiste14aVedtakAktorId = randomAktorId()
-        val innsatsgruppe = Innsatsgruppe.STANDARD_INNSATS
-        val hovedmal = Hovedmal.BEHOLDE_ARBEID
-        val fattetDato = ZonedDateTime.now()
-        val fraArena = false
-        val siste14aVedtakForBruker = Siste14aVedtakForBruker(
-            brukerMedSiste14aVedtakAktorId,
-            innsatsgruppe,
-            hovedmal,
-            fattetDato,
-            fraArena
-        )
-        skrivTilIndeksOgRefresh(
-            listOf(
-                PortefoljebrukerOpensearchModell(
-                    fnr = brukerMedSiste14aVedtakFnr.get(),
-                    aktoer_id = brukerMedSiste14aVedtakAktorId.get(),
-                    enhet_id = TEST_ENHET,
-                    oppfolging = true,
-                    gjeldendeVedtak14a =
-                        GjeldendeVedtak14a(
-                            siste14aVedtakForBruker.innsatsgruppe,
-                            siste14aVedtakForBruker.hovedmal,
-                            siste14aVedtakForBruker.fattetDato
-                        )
+    enum class Testbruker(val oppsett: PortefoljebrukerOpensearchModell.() -> Unit) {
+        UTKAST({ utkast(status = "Utkast") }),
+        UTKAST_VENTER_PA_TILBAKEMELDING({ utkast(status = "Venter på tilbakemelding") }),
+        VARIG_OKE_DELTAKELSE({
+            gjeldendeVedtak14a = vedtak(Innsatsgruppe.VARIG_TILPASSET_INNSATS, Hovedmal.OKE_DELTAKELSE)
+        }),
+        GRADERT_SKAFFE_ARBEID({
+            gjeldendeVedtak14a = vedtak(Innsatsgruppe.GRADERT_VARIG_TILPASSET_INNSATS, Hovedmal.SKAFFE_ARBEID)
+        }),
+        STANDARD_BEHOLDE_ARBEID({
+            gjeldendeVedtak14a = vedtak(Innsatsgruppe.STANDARD_INNSATS, Hovedmal.BEHOLDE_ARBEID)
+        }),
+        UTEN_UTKAST_OG_VEDTAK({}),
+    }
+
+    class Vedtak14aCase(
+        private val navn: String,
+        val filtervalg: Filtervalg,
+        vararg forventet: Testbruker,
+    ) {
+        val forventet = forventet.toList()
+        override fun toString() = navn
+    }
+
+    companion object {
+        private fun PortefoljebrukerOpensearchModell.utkast(status: String) {
+            utkast_14a_status = status
+            utkast_14a_ansvarlig_veileder = "Z123456"
+            utkast_14a_status_endret = "2024-06-01T12:00:00Z"
+        }
+
+        private fun vedtak(innsatsgruppe: Innsatsgruppe, hovedmal: Hovedmal) =
+            GjeldendeVedtak14a(innsatsgruppe, hovedmal, ZonedDateTime.of(2024, 1, 1, 12, 0, 0, 0, ZoneOffset.UTC))
+
+        @JvmStatic
+        fun vedtak14aFiltre() = listOf(
+            Vedtak14aCase(
+                "Under vurdering (utkast)",
+                getFiltervalgDefaults().copy(ferdigfilterListe = listOf(Brukerstatus.UNDER_VURDERING)),
+                Testbruker.UTKAST, Testbruker.UTKAST_VENTER_PA_TILBAKEMELDING,
+            ),
+            Vedtak14aCase(
+                "Har gjeldende 14a-vedtak",
+                getFiltervalgDefaults().copy(gjeldendeVedtak14a = listOf("HAR_14A_VEDTAK")),
+                Testbruker.VARIG_OKE_DELTAKELSE, Testbruker.GRADERT_SKAFFE_ARBEID, Testbruker.STANDARD_BEHOLDE_ARBEID,
+            ),
+            Vedtak14aCase(
+                "Har ikke gjeldende 14a-vedtak",
+                getFiltervalgDefaults().copy(gjeldendeVedtak14a = listOf("HAR_IKKE_14A_VEDTAK")),
+                Testbruker.UTKAST, Testbruker.UTKAST_VENTER_PA_TILBAKEMELDING, Testbruker.UTEN_UTKAST_OG_VEDTAK,
+            ),
+            Vedtak14aCase(
+                "Har og har ikke gjeldende 14a-vedtak",
+                getFiltervalgDefaults().copy(gjeldendeVedtak14a = listOf("HAR_14A_VEDTAK", "HAR_IKKE_14A_VEDTAK")),
+                *Testbruker.entries.toTypedArray(),
+            ),
+            Vedtak14aCase(
+                "Innsatsgruppe",
+                getFiltervalgDefaults().copy(
+                    innsatsgruppeGjeldendeVedtak14a = listOf(
+                        Innsatsgruppe.VARIG_TILPASSET_INNSATS,
+                        Innsatsgruppe.STANDARD_INNSATS
+                    )
                 ),
-                PortefoljebrukerOpensearchModell(
-                    fnr = brukerUtenSiste14aVedtakFnr.get(),
-                    aktoer_id = brukerUtenSiste14aVedtakAktorId.get(),
-                    enhet_id = TEST_ENHET,
-                    oppfolging = true,
-                )
-            )
-        )
-
-        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            getFiltervalgDefaults().copy(
-                gjeldendeVedtak14a = listOf("HAR_14A_VEDTAK")
+                Testbruker.VARIG_OKE_DELTAKELSE, Testbruker.STANDARD_BEHOLDE_ARBEID,
             ),
-            null,
-            null
-        )
-        Assertions.assertThat(respons.antall).isEqualTo(1)
-        val brukerFraOpenSearch = respons.brukere.first()
-        Assertions.assertThat(brukerFraOpenSearch.fnr).isEqualTo(brukerMedSiste14aVedtakFnr.get())
-        Assertions.assertThat(brukerFraOpenSearch.aktoer_id).isEqualTo(brukerMedSiste14aVedtakAktorId.get())
-        val brukerFraOpenSearchGjeldendeVedtak14a = brukerFraOpenSearch.gjeldendeVedtak14a
-        Assertions.assertThat(brukerFraOpenSearchGjeldendeVedtak14a).isNotNull()
-        Assertions.assertThat(brukerFraOpenSearchGjeldendeVedtak14a?.innsatsgruppe).isEqualTo(innsatsgruppe)
-        Assertions.assertThat(brukerFraOpenSearchGjeldendeVedtak14a?.hovedmal).isEqualTo(hovedmal)
-    }
-
-    @Test
-    fun skal_hente_brukere_uten_gjeldendeVedtak14a() {
-        val brukerMedSiste14aVedtakFnr = randomFnr()
-        val brukerUtenSiste14aVedtakFnr = randomFnr()
-        val brukerMedSiste14aVedtakAktorId = randomAktorId()
-        val brukerUtenSiste14aVedtakAktorId = randomAktorId()
-        val innsatsgruppe = Innsatsgruppe.STANDARD_INNSATS
-        val hovedmal = Hovedmal.BEHOLDE_ARBEID
-        val fattetDato = ZonedDateTime.now()
-        val fraArena = false
-        val siste14aVedtakForBruker = Siste14aVedtakForBruker(
-            brukerMedSiste14aVedtakAktorId,
-            innsatsgruppe,
-            hovedmal,
-            fattetDato,
-            fraArena
-        )
-        skrivTilIndeksOgRefresh(
-            listOf(
-                PortefoljebrukerOpensearchModell(
-                    fnr = brukerMedSiste14aVedtakFnr.get(),
-                    aktoer_id = brukerMedSiste14aVedtakAktorId.get(),
-                    enhet_id = TEST_ENHET,
-                    oppfolging = true,
-                    gjeldendeVedtak14a = GjeldendeVedtak14a(
-                        siste14aVedtakForBruker.innsatsgruppe,
-                        siste14aVedtakForBruker.hovedmal,
-                        siste14aVedtakForBruker.fattetDato
-                    ),
+            Vedtak14aCase(
+                "Hovedmål",
+                getFiltervalgDefaults().copy(
+                    hovedmalGjeldendeVedtak14a = listOf(
+                        Hovedmal.SKAFFE_ARBEID,
+                        Hovedmal.OKE_DELTAKELSE
+                    )
                 ),
-                PortefoljebrukerOpensearchModell(
-                    fnr = brukerUtenSiste14aVedtakFnr.get(),
-                    aktoer_id = brukerUtenSiste14aVedtakAktorId.get(),
-                    enhet_id = TEST_ENHET,
-                    oppfolging = true,
-                )
-
-            )
-        )
-
-        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            getFiltervalgDefaults().copy(
-                gjeldendeVedtak14a = listOf("HAR_IKKE_14A_VEDTAK")
-            ),
-            null,
-            null
-        )
-        Assertions.assertThat(respons.antall).isEqualTo(1)
-        val brukerFraOpenSearch = respons.brukere.first()
-        Assertions.assertThat(brukerFraOpenSearch.fnr).isEqualTo(brukerUtenSiste14aVedtakFnr.get())
-        Assertions.assertThat(brukerFraOpenSearch.aktoer_id)
-            .isEqualTo(brukerUtenSiste14aVedtakAktorId.get())
-        val brukerFraOpenSearchGjeldendeVedtak14a = brukerFraOpenSearch.gjeldendeVedtak14a
-        Assertions.assertThat(brukerFraOpenSearchGjeldendeVedtak14a).isNull()
-    }
-
-    @Test
-    fun skal_hente_brukere_med_og_uten_gjeldendeVedtak14a() {
-        val brukerMedSiste14aVedtakFnr = randomFnr()
-        val brukerUtenSiste14aVedtakFnr = randomFnr()
-        val brukerMedSiste14aVedtakAktorId = randomAktorId()
-        val brukerUtenSiste14aVedtakAktorId = randomAktorId()
-        val innsatsgruppe = Innsatsgruppe.STANDARD_INNSATS
-        val hovedmal = Hovedmal.BEHOLDE_ARBEID
-        val fattetDato = ZonedDateTime.now()
-        val fraArena = false
-        val siste14aVedtakForBruker = Siste14aVedtakForBruker(
-            brukerMedSiste14aVedtakAktorId,
-            innsatsgruppe,
-            hovedmal,
-            fattetDato,
-            fraArena
-        )
-        skrivTilIndeksOgRefresh(
-            listOf(
-                PortefoljebrukerOpensearchModell(
-                    fnr = brukerMedSiste14aVedtakFnr.get(),
-                    aktoer_id = brukerMedSiste14aVedtakAktorId.get(),
-                    enhet_id = TEST_ENHET,
-                    oppfolging = true,
-                    gjeldendeVedtak14a = GjeldendeVedtak14a(
-                        siste14aVedtakForBruker.innsatsgruppe,
-                        siste14aVedtakForBruker.hovedmal,
-                        siste14aVedtakForBruker.fattetDato
-                    ),
-                ),
-                PortefoljebrukerOpensearchModell(
-                    fnr = brukerUtenSiste14aVedtakFnr.get(),
-                    aktoer_id = brukerUtenSiste14aVedtakAktorId.get(),
-                    enhet_id = TEST_ENHET,
-                    oppfolging = true,
-                )
-            )
-        )
-
-        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            getFiltervalgDefaults().copy(
-                gjeldendeVedtak14a = listOf("HAR_14A_VEDTAK", "HAR_IKKE_14A_VEDTAK")
-            ),
-            null,
-            null
-        )
-        Assertions.assertThat(respons.antall).isEqualTo(2)
-    }
-
-    @Test
-    fun skal_hente_brukere_med_innsatsgruppeGjeldendeVedtak14a() {
-        val brukerMedSiste14aVedtakFnr1 = Fnr.of("11111111111")
-        val brukerMedSiste14aVedtakFnr2 = Fnr.of("22222222222")
-        val brukerMedSiste14aVedtakFnr3 = Fnr.of("33333333333")
-        val brukerUtenSiste14aVedtakFnr = Fnr.of("44444444444")
-
-        val bruker1 = PortefoljebrukerOpensearchModell(
-            fnr = brukerMedSiste14aVedtakFnr1.get(),
-            aktoer_id = randomAktorId().get(),
-            enhet_id = TEST_ENHET,
-            oppfolging = true,
-            gjeldendeVedtak14a = GjeldendeVedtak14a(
-                Innsatsgruppe.VARIG_TILPASSET_INNSATS,
-                Hovedmal.OKE_DELTAKELSE,
-                ZonedDateTime.of(2024, 1, 1, 12, 0, 0, 0, ZoneId.systemDefault())
+                Testbruker.VARIG_OKE_DELTAKELSE, Testbruker.GRADERT_SKAFFE_ARBEID,
             ),
         )
-
-        val bruker2 = PortefoljebrukerOpensearchModell(
-            fnr = brukerMedSiste14aVedtakFnr2.get(),
-            aktoer_id = randomAktorId().get(),
-            enhet_id = TEST_ENHET,
-            oppfolging = true,
-            gjeldendeVedtak14a = GjeldendeVedtak14a(
-                Innsatsgruppe.GRADERT_VARIG_TILPASSET_INNSATS,
-                Hovedmal.SKAFFE_ARBEID,
-                ZonedDateTime.of(2022, 1, 1, 12, 0, 0, 0, ZoneId.systemDefault())
-            ),
-        )
-
-        val bruker3 = PortefoljebrukerOpensearchModell(
-            fnr = brukerMedSiste14aVedtakFnr3.get(),
-            aktoer_id = randomAktorId().get(),
-            enhet_id = TEST_ENHET,
-            oppfolging = true,
-            gjeldendeVedtak14a = GjeldendeVedtak14a(
-                Innsatsgruppe.STANDARD_INNSATS,
-                Hovedmal.BEHOLDE_ARBEID,
-                ZonedDateTime.of(2020, 1, 1, 12, 0, 0, 0, ZoneId.systemDefault())
-            ),
-        )
-
-        val brukerUtenGjeldendeVedtak = PortefoljebrukerOpensearchModell(
-            fnr = brukerUtenSiste14aVedtakFnr.get(),
-            aktoer_id = randomAktorId().get(),
-            enhet_id = TEST_ENHET,
-            oppfolging = true,
-        )
-
-        val liste = listOf(bruker1, bruker2, bruker3, brukerUtenGjeldendeVedtak)
-        skrivTilIndeksOgRefresh(liste)
-
-        val filtervalg = getFiltervalgDefaults().copy(
-            innsatsgruppeGjeldendeVedtak14a =
-                listOf(
-                    Innsatsgruppe.VARIG_TILPASSET_INNSATS,
-                    Innsatsgruppe.STANDARD_INNSATS
-                )
-        )
-
-        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filtervalg,
-            null,
-            null
-        )
-
-        Assertions.assertThat(respons.antall).isEqualTo(2)
-        Assertions.assertThat(respons.brukere).extracting<String> { it.fnr }
-            .containsExactlyInAnyOrder(brukerMedSiste14aVedtakFnr1.get(), brukerMedSiste14aVedtakFnr3.get())
-    }
-
-    @Test
-    fun skal_hente_brukere_med_hovedmalGjeldendeVedtak14a() {
-        val brukerMedSiste14aVedtakFnr1 = Fnr.of("11111111111")
-        val brukerMedSiste14aVedtakFnr2 = Fnr.of("22222222222")
-        val brukerMedSiste14aVedtakFnr3 = Fnr.of("33333333333")
-        val brukerUtenSiste14aVedtakFnr = Fnr.of("44444444444")
-
-        val bruker1 = PortefoljebrukerOpensearchModell(
-            fnr = brukerMedSiste14aVedtakFnr1.get(),
-            aktoer_id = randomAktorId().get(),
-            enhet_id = TEST_ENHET,
-            oppfolging = true,
-            gjeldendeVedtak14a = GjeldendeVedtak14a(
-                Innsatsgruppe.GRADERT_VARIG_TILPASSET_INNSATS,
-                Hovedmal.OKE_DELTAKELSE,
-                ZonedDateTime.of(
-                    2024,
-                    1,
-                    1,
-                    12,
-                    0,
-                    0,
-                    0,
-                    ZoneId.systemDefault()
-                )
-            ),
-        )
-
-        val bruker2 = PortefoljebrukerOpensearchModell(
-            fnr = brukerMedSiste14aVedtakFnr2.get(),
-            aktoer_id = randomAktorId().get(),
-            enhet_id = TEST_ENHET,
-            oppfolging = true,
-            gjeldendeVedtak14a = GjeldendeVedtak14a(
-                Innsatsgruppe.GRADERT_VARIG_TILPASSET_INNSATS,
-                Hovedmal.SKAFFE_ARBEID,
-                ZonedDateTime.of(
-                    2022,
-                    1,
-                    1,
-                    12,
-                    0,
-                    0,
-                    0,
-                    ZoneId.systemDefault()
-                )
-            ),
-        )
-
-        val bruker3 = PortefoljebrukerOpensearchModell(
-            fnr = brukerMedSiste14aVedtakFnr3.get(),
-            aktoer_id = randomAktorId().get(),
-            enhet_id = TEST_ENHET,
-            oppfolging = true,
-            gjeldendeVedtak14a = GjeldendeVedtak14a(
-                Innsatsgruppe.STANDARD_INNSATS,
-                Hovedmal.BEHOLDE_ARBEID,
-                ZonedDateTime.of(
-                    2020,
-                    1,
-                    1,
-                    12,
-                    0,
-                    0,
-                    0,
-                    ZoneId.systemDefault()
-                )
-            )
-        )
-
-        val brukerUtenGjeldendeVedtak = PortefoljebrukerOpensearchModell(
-            fnr = brukerUtenSiste14aVedtakFnr.get(),
-            aktoer_id = randomAktorId().get(),
-            enhet_id = TEST_ENHET,
-            oppfolging = true,
-        )
-
-        val liste = listOf(bruker1, bruker2, bruker3, brukerUtenGjeldendeVedtak)
-        skrivTilIndeksOgRefresh(liste)
-
-        val filtervalg = getFiltervalgDefaults().copy(
-            hovedmalGjeldendeVedtak14a =
-                listOf(
-                    Hovedmal.SKAFFE_ARBEID,
-                    Hovedmal.OKE_DELTAKELSE
-                )
-        )
-
-        val respons = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filtervalg,
-            null,
-            null
-        )
-
-        Assertions.assertThat(respons.antall).isEqualTo(2)
-        Assertions.assertThat(respons.brukere).extracting<String> { it.fnr }
-            .containsExactlyInAnyOrder(brukerMedSiste14aVedtakFnr1.get(), brukerMedSiste14aVedtakFnr2.get())
     }
 }

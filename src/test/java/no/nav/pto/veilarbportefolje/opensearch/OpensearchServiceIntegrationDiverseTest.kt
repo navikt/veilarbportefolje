@@ -2,11 +2,13 @@ package no.nav.pto.veilarbportefolje.opensearch
 
 import no.nav.common.types.identer.EnhetId
 import no.nav.pto.veilarbportefolje.client.VeilarbVeilederClient
-import no.nav.pto.veilarbportefolje.domene.*
+import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
+import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetAvansertFilterverdier
 import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetFilterverdier
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Brukerstatus
-import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell
+import no.nav.pto.veilarbportefolje.domene.filtervalg.Filtervalg
+import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
 import no.nav.pto.veilarbportefolje.opensearch.domene.OpensearchBrukereMedAntall
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
@@ -14,39 +16,35 @@ import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomVeilederId
-import org.assertj.core.api.Assertions
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.*
+import java.time.Instant
 import java.util.*
-import java.util.stream.Collectors
-import java.util.stream.Stream
 
 class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
-    private val opensearchService: OpensearchService
-
+    private val opensearchService: OpensearchService,
+    private val veilarbVeilederClient: VeilarbVeilederClient,
 ) : EndToEndTest() {
-    @Autowired
-    private lateinit var veilarbVeilederClient: VeilarbVeilederClient
-    private lateinit var veilederePaEnhet: List<String>
-    private lateinit var TEST_ENHET: String
-    private lateinit var TEST_VEILEDER_0: String
-    private lateinit var TEST_VEILEDER_1: String
+
+    private lateinit var enhet: String
+    private lateinit var veilederPaEnhet: String
+    private lateinit var veilederUtenforEnhet: String
 
     @BeforeEach
     fun setup() {
-        TEST_ENHET = randomNavKontor().value
-        TEST_VEILEDER_0 = randomVeilederId().value!!
-        TEST_VEILEDER_1 = randomVeilederId().value!!
+        enhet = randomNavKontor().value
+        veilederPaEnhet = randomVeilederId().value!!
+        veilederUtenforEnhet = randomVeilederId().value!!
 
-        veilederePaEnhet = listOf(TEST_VEILEDER_0)
-
-        Mockito.doReturn(veilederePaEnhet).`when`(veilarbVeilederClient)
-            .hentVeilederePaaEnhet(EnhetId.of(TEST_ENHET))
+        Mockito.doReturn(listOf(veilederPaEnhet)).`when`(veilarbVeilederClient).hentVeilederePaaEnhet(EnhetId.of(enhet))
     }
 
     @AfterEach
@@ -55,334 +53,77 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
     }
 
     @Test
-    fun skal_kun_hente_ut_brukere_under_oppfolging() {
-        val brukere = listOf(
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().toString(),
-                fnr = randomFnr().get(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-            ),
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().toString(),
-                fnr = randomFnr().get(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-            ),  // Markert som slettet
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().toString(),
-                fnr = randomFnr().get(),
-                oppfolging = false,
-                enhet_id = TEST_ENHET,
-            )
-        )
+    fun `skal kun hente ut brukere under oppfolging`() {
+        val underOppfolging = bruker()
+        val ikkeUnderOppfolging = bruker { oppfolging = false }
+        skrivTilIndeksOgRefresh(listOf(underOppfolging, ikkeUnderOppfolging))
 
-        skrivTilIndeksOgRefresh(brukere)
-
-        val brukereMedAntall = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            getFiltervalgDefaults(),
-            null,
-            null
-        )
-
-        Assertions.assertThat(brukereMedAntall.antall).isEqualTo(2)
+        assertTreff(sok(), underOppfolging)
     }
 
     @Test
-    fun skal_sette_brukere_med_veileder_fra_annen_enhet_til_ufordelt() {
-        val brukere = listOf(
-            PortefoljebrukerOpensearchModell(
-                fnr = randomFnr().toString(),
-                aktoer_id = randomAktorId().toString(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-                aktiviteter = setOf("foo"),
-                veileder_id = TEST_VEILEDER_0,
-            ),
-            PortefoljebrukerOpensearchModell(
-                fnr = randomFnr().toString(),
-                aktoer_id = randomAktorId().toString(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-                aktiviteter = setOf("foo"),
-                veileder_id = TEST_VEILEDER_1,
-            )
-        )
+    fun `skal kun hente brukere paa enheten og veilederen det sokes paa`() {
+        val brukerPaEnheten = bruker { veileder_id = veilederPaEnhet }
+        val brukerPaAnnenEnhet = bruker {
+            enhet_id = randomNavKontor().value
+            veileder_id = randomVeilederId().value
+        }
+        skrivTilIndeksOgRefresh(listOf(brukerPaEnheten, brukerPaAnnenEnhet))
 
-        skrivTilIndeksOgRefresh(brukere)
-
-        val filtervalg = getFiltervalgDefaults().copy(
-            ferdigfilterListe = listOf(Brukerstatus.I_AVTALT_AKTIVITET)
-        )
-
-        val response = opensearchService.hentBrukere(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filtervalg,
-            null,
-            null
-        )
-
-
-        Assertions.assertThat(response.antall).isEqualTo(2)
-
-        val ufordeltBruker: PortefoljebrukerFrontendModell = response.brukere.stream()
-            .filter { b: PortefoljebrukerFrontendModell -> TEST_VEILEDER_1 == b.veilederId }
-            .toList().first()
-
-        Assertions.assertThat(ufordeltBruker.etiketter.nyForEnhet).isTrue()
+        assertTreff(sok(veileder = veilederPaEnhet), brukerPaEnheten)
     }
 
     @Test
-    fun skal_hente_ut_brukere_ved_soek_paa_flere_veiledere() {
+    fun `skal hente ut brukere ved sok paa flere veiledere`() {
         val now = Instant.now().toString()
-        val brukere = listOf(
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().get(),
-                fnr = randomFnr().toString(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-                nyesteutlopteaktivitet = now,
-                veileder_id = TEST_VEILEDER_0,
-            ),
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().get(),
-                fnr = randomFnr().toString(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-                nyesteutlopteaktivitet = now,
-                veileder_id = TEST_VEILEDER_1,
-            ),
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().get(),
-                fnr = randomFnr().toString(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-                nyesteutlopteaktivitet = now,
-                veileder_id = null,
-            )
-        )
-
-        skrivTilIndeksOgRefresh(brukere)
+        val brukerVeileder0 = bruker { veileder_id = veilederPaEnhet; nyesteutlopteaktivitet = now }
+        val brukerVeileder1 = bruker { veileder_id = veilederUtenforEnhet; nyesteutlopteaktivitet = now }
+        val brukerUtenVeileder = bruker { nyesteutlopteaktivitet = now }
+        skrivTilIndeksOgRefresh(listOf(brukerVeileder0, brukerVeileder1, brukerUtenVeileder))
 
         val filtervalg = getFiltervalgDefaults().copy(
             ferdigfilterListe = listOf(Brukerstatus.UTLOPTE_AKTIVITETER),
-            veiledere = listOf(TEST_VEILEDER_0, TEST_VEILEDER_1)
+            veiledere = listOf(veilederPaEnhet, veilederUtenforEnhet)
         )
 
+        assertTreff(sok(filtervalg), brukerVeileder0, brukerVeileder1)
+    }
 
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filtervalg,
-            null,
-            null
-        )
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = ["Ola Nordmann", "Nordmann Ola"])
+    fun `navnesok skal kun matche brukere med baade fornavn og etternavn`(query: String) {
+        val olaNordmann = bruker { navn("Ola", "Nordmann") }
+        val olaOlsen = bruker { navn("Ola", "Olsen") }
+        val kariNordmann = bruker { navn("Kari", "Nordmann") }
+        val perAbel = bruker { navn("Per", "Abel") }
+        skrivTilIndeksOgRefresh(listOf(olaNordmann, olaOlsen, kariNordmann, perAbel))
 
-        Assertions.assertThat(response.antall).isEqualTo(2)
+        assertTreff(sok(getFiltervalgDefaults().copy(navnEllerFnrQuery = query)), olaNordmann)
     }
 
     @Test
-    fun skal_ikke_matche_uvedkommende_navn_ved_sok_paa_fornavn_og_etternavn() {
-        val treff = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().get(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            fornavn = "Ola",
-            etternavn = "Nordmann",
-            fullt_navn = "Nordmann, Ola"
-        )
+    fun `brukere uten veileder eller med veileder utenfor enheten er ufordelte`() {
+        val utenVeileder = bruker()
+        val medVeilederPaEnhet = bruker { veileder_id = veilederPaEnhet }
+        val medVeilederUtenforEnhet = bruker { veileder_id = veilederUtenforEnhet }
+        skrivTilIndeksOgRefresh(listOf(utenVeileder, medVeilederPaEnhet, medVeilederUtenforEnhet))
 
-        val kunFornavn = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().get(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            fornavn = "Ola",
-            etternavn = "Olsen",
-            fullt_navn = "Olsen, Ola"
-        )
+        val ufordelte = getFiltervalgDefaults().copy(ferdigfilterListe = listOf(Brukerstatus.UFORDELTE_BRUKERE))
 
-        val kunEtternavn = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().get(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            fornavn = "Kari",
-            etternavn = "Nordmann",
-            fullt_navn = "Nordmann, Kari"
-        )
-
-        val ingenTreff = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().get(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            fornavn = "Per",
-            etternavn = "Abel",
-            fullt_navn = "Abel, Per"
-        )
-
-        val brukere = listOf(treff, kunFornavn, kunEtternavn, ingenTreff)
-
-        skrivTilIndeksOgRefresh(brukere)
-
-        val filtervalgFornavnEtternavn = getFiltervalgDefaults().copy(
-            navnEllerFnrQuery = "Ola Nordmann"
-        )
-        val responseFornavnEtternavn = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filtervalgFornavnEtternavn,
-            null,
-            null
-        )
-
-        Assertions.assertThat(responseFornavnEtternavn.antall).isEqualTo(1)
-        Assertions.assertThat(responseFornavnEtternavn.brukere.map { it.fnr })
-            .containsExactly(treff.fnr)
-
-        val filtervalgEtternavnFornavn = getFiltervalgDefaults().copy(
-            navnEllerFnrQuery = "Nordmann Ola"
-        )
-        val responseEtternavnFornavn = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filtervalgEtternavnFornavn,
-            null,
-            null
-        )
-
-        Assertions.assertThat(responseEtternavnFornavn.antall).isEqualTo(1)
-        Assertions.assertThat(responseEtternavnFornavn.brukere.map { it.fnr })
-            .containsExactly(treff.fnr)
+        assertTreff(sok(ufordelte), utenVeileder, medVeilederUtenforEnhet)
+        assertTreff(sok(ufordelte, veileder = veilederUtenforEnhet), medVeilederUtenforEnhet)
+        assertThat(opensearchService.hentStatusTallForEnhetPortefolje(enhet).ufordelteBrukere).isEqualTo(2)
     }
 
     @Test
-    fun skal_hente_riktig_antall_ufordelte_brukere() {
-        val brukere = listOf(
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().toString(),
-                fnr = randomFnr().get(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-                veileder_id = null,
-            ),
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().toString(),
-                fnr = randomFnr().get(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-                veileder_id = TEST_VEILEDER_0,
-            ),
-            PortefoljebrukerOpensearchModell(
-                aktoer_id = randomAktorId().toString(),
-                fnr = randomFnr().get(),
-                oppfolging = true,
-                enhet_id = TEST_ENHET,
-                veileder_id = LITE_PRIVILEGERT_VEILEDER,
-            )
-        )
+    fun `frontendmodell skal markere bruker med veileder utenfor enheten som ny for enhet`() {
+        val fordelt = bruker { veileder_id = veilederPaEnhet }
+        val ufordelt = bruker { veileder_id = veilederUtenforEnhet }
+        skrivTilIndeksOgRefresh(listOf(fordelt, ufordelt))
 
-        Mockito.`when`(veilarbVeilederClient.hentVeilederePaaEnhet(ArgumentMatchers.any())).thenReturn(
-            listOf(
-                TEST_VEILEDER_0
-            )
-        )
-
-        skrivTilIndeksOgRefresh(brukere)
-
-        val filtervalg = getFiltervalgDefaults().copy(
-            ferdigfilterListe = listOf(Brukerstatus.UFORDELTE_BRUKERE)
-        )
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
+        val response = opensearchService.hentBrukere(
+            enhet,
             Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filtervalg,
-            null,
-            null
-        )
-        Assertions.assertThat(response.antall).isEqualTo(2)
-    }
-
-    @Test
-    fun skal_hente_riktige_antall_brukere_per_veileder() {
-        val veilederId1 = "Z000000"
-        val veilederId2 = "Z000001"
-        val veilederId3 = "Z000003"
-
-        val brukere = Stream.of(
-            veilederId1,
-            veilederId1,
-            veilederId1,
-            veilederId1,
-            veilederId2,
-            veilederId2,
-            veilederId2,
-            veilederId3,
-            veilederId3,
-            null
-        )
-            .map { id: String? ->
-                PortefoljebrukerOpensearchModell(
-                    aktoer_id = randomAktorId().get(),
-                    fnr = randomFnr().toString(),
-                    veileder_id = id,
-                    oppfolging = true,
-                    enhet_id = TEST_ENHET,
-                )
-            }
-            .collect(Collectors.toList())
-
-        skrivTilIndeksOgRefresh(brukere)
-
-        val portefoljestorrelser = opensearchService.hentPortefoljestorrelser(TEST_ENHET)
-
-        Assertions.assertThat(facetResultCountForVeileder(veilederId1, portefoljestorrelser)).isEqualTo(4L)
-        Assertions.assertThat(facetResultCountForVeileder(veilederId2, portefoljestorrelser)).isEqualTo(3L)
-        Assertions.assertThat(facetResultCountForVeileder(veilederId3, portefoljestorrelser)).isEqualTo(2L)
-    }
-
-
-    @Test
-    fun skal_ikke_kunne_hente_brukere_veileder_ikke_har_tilgang_til() {
-        val brukerVeilederHarTilgangTil = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            veileder_id = TEST_VEILEDER_0,
-        )
-
-        val brukerVeilederIkkeHarTilgangTil = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            enhet_id = "NEGA_\$testEnhet",
-            veileder_id = "NEGA_\$testVeileder",
-        )
-
-        val liste = listOf(brukerVeilederHarTilgangTil, brukerVeilederIkkeHarTilgangTil)
-        skrivTilIndeksOgRefresh(liste)
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.of(TEST_VEILEDER_0),
             Sorteringsrekkefolge.IKKE_SATT,
             Sorteringsfelt.IKKE_SATT,
             getFiltervalgDefaults(),
@@ -390,280 +131,109 @@ class OpensearchServiceIntegrationDiverseTest @Autowired constructor(
             null
         )
 
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        Assertions.assertThat(userExistsInResponse(brukerVeilederHarTilgangTil, response)).isTrue()
-        Assertions.assertThat(userExistsInResponse(brukerVeilederIkkeHarTilgangTil, response)).isFalse()
+        val nyForEnhetPerVeileder = response.brukere.associate { it.veilederId to it.etiketter.nyForEnhet }
+        assertThat(nyForEnhetPerVeileder).containsExactlyInAnyOrderEntriesOf(
+            mapOf(veilederPaEnhet to false, veilederUtenforEnhet to true)
+        )
     }
 
     @Test
-    fun skal_anse_bruker_som_ufordelt_om_bruker_har_veileder_som_ikke_har_tilgang_til_enhet() {
-        Mockito.`when`(veilarbVeilederClient.hentVeilederePaaEnhet(ArgumentMatchers.any())).thenReturn(
-            listOf(
-                TEST_VEILEDER_0
-            )
-        )
+    fun `skal hente riktig antall brukere per veileder`() {
+        val antallPerVeileder = mapOf("Z000000" to 4L, "Z000001" to 3L, "Z000003" to 2L)
+        val brukere = antallPerVeileder.flatMap { (veileder, antall) ->
+            List(antall.toInt()) { bruker { veileder_id = veileder } }
+        } + bruker()
+        skrivTilIndeksOgRefresh(brukere)
 
-        val brukerMedUfordeltStatus = PortefoljebrukerOpensearchModell(
+        val portefoljestorrelser = opensearchService.hentPortefoljestorrelser(enhet)
+            .facetResults.associate { it.value to it.count }
+
+        assertThat(portefoljestorrelser).containsAllEntriesOf(antallPerVeileder)
+    }
+
+    @ParameterizedTest(name = "{0} = {1}")
+    @MethodSource("aktivitetsfiltre")
+    fun `aktivitetsfilter skal returnere brukere med og uten aktivitet`(
+        aktivitet: AktivitetFilterverdier,
+        verdi: AktivitetAvansertFilterverdier,
+        forventet: List<Aktivitetsbruker>,
+    ) {
+        val brukere = Aktivitetsbruker.entries.associateWith { aktivitetsbruker ->
+            bruker {
+                veileder_id = veilederPaEnhet
+                aktiviteter = aktivitetsbruker.aktiviteter
+                tiltak = aktivitetsbruker.tiltak
+            }
+        }
+        skrivTilIndeksOgRefresh(brukere.values.toList())
+
+        val filtervalg = getFiltervalgDefaults().copy(aktiviteter = mapOf(aktivitet to verdi))
+
+        assertTreff(sok(filtervalg), *forventet.map(brukere::getValue).toTypedArray())
+    }
+
+    enum class Aktivitetsbruker(val aktiviteter: Set<String> = emptySet(), val tiltak: Set<String> = emptySet()) {
+        MED_SOKEAVTALE(aktiviteter = setOf("sokeavtale")),
+        MED_TILTAK(aktiviteter = setOf("tiltak"), tiltak = setOf("VASV")),
+        MED_BEHANDLING(aktiviteter = setOf("behandling")),
+        UTEN_AKTIVITETER,
+    }
+
+    private fun bruker(oppsett: PortefoljebrukerOpensearchModell.() -> Unit = {}) =
+        PortefoljebrukerOpensearchModell(
             aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
+            fnr = randomFnr().get(),
             oppfolging = true,
-            enhet_id = TEST_ENHET,
-            veileder_id = LITE_PRIVILEGERT_VEILEDER,
-        )
+            enhet_id = enhet,
+        ).apply(oppsett)
 
-        val brukerMedFordeltStatus = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            enhet_id = TEST_ENHET,
-            veileder_id = TEST_VEILEDER_0,
-        )
+    private fun PortefoljebrukerOpensearchModell.navn(fornavn: String, etternavn: String) {
+        this.fornavn = fornavn
+        this.etternavn = etternavn
+        fullt_navn = "$etternavn, $fornavn"
+    }
 
-        val liste = listOf(brukerMedUfordeltStatus, brukerMedFordeltStatus)
-        skrivTilIndeksOgRefresh(liste)
-
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.of(LITE_PRIVILEGERT_VEILEDER),
+    private fun sok(filtervalg: Filtervalg = getFiltervalgDefaults(), veileder: String? = null) =
+        opensearchService.hentUsensurerteBrukereFraIndeks(
+            enhet,
+            Optional.ofNullable(veileder),
             Sorteringsrekkefolge.IKKE_SATT,
             Sorteringsfelt.IKKE_SATT,
-            getFiltervalgDefaults().copy(
-                ferdigfilterListe = listOf(Brukerstatus.UFORDELTE_BRUKERE)
-            ),
+            filtervalg,
             null,
             null
         )
 
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        Assertions.assertThat(response.brukere.map { it.veileder_id }).containsExactly(LITE_PRIVILEGERT_VEILEDER)
-
-        val statustall = opensearchService.hentStatusTallForEnhetPortefolje(TEST_ENHET)
-        Assertions.assertThat(statustall.ufordelteBrukere).isEqualTo(1)
-    }
-
-    @Test
-    fun skal_hente_ut_brukere_som_har_avtale_om_a_soke_jobber() {
-        val brukerMedSokeAvtale = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("sokeavtale"),
-        )
-
-        val brukerMedBehandling = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("behandling"),
-        )
-
-        val brukerMedUtenAktiviteter = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-        )
-
-
-        val liste = listOf(brukerMedSokeAvtale, brukerMedUtenAktiviteter, brukerMedBehandling)
-        skrivTilIndeksOgRefresh(liste)
-
-        val filterValg = getFiltervalgDefaults().copy(
-            ferdigfilterListe = emptyList(),
-            aktiviteter = mapOf(AktivitetFilterverdier.SOKEAVTALE to AktivitetAvansertFilterverdier.JA)
-        )
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        Assertions.assertThat(userExistsInResponse(brukerMedSokeAvtale, response)).isTrue()
-    }
-
-    @Test
-    fun skal_hente_ut_alle_brukere_unntatt_de_som_har_avtale_om_a_soke_jobber() {
-        val brukerMedSokeAvtale = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("sokeavtale"),
-        )
-
-        val brukerMedBehandling = PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("behandling"),
-        )
-
-        val brukerMedUtenAktiviteter = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-        )
-
-        val liste = listOf(brukerMedSokeAvtale, brukerMedUtenAktiviteter, brukerMedBehandling)
-        skrivTilIndeksOgRefresh(liste)
-
-        val filterValg = getFiltervalgDefaults().copy(
-            ferdigfilterListe = emptyList(),
-            aktiviteter = mapOf(AktivitetFilterverdier.SOKEAVTALE to AktivitetAvansertFilterverdier.NEI)
-        )
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(2)
-        Assertions.assertThat(userExistsInResponse(brukerMedBehandling, response)).isTrue()
-        Assertions.assertThat(userExistsInResponse(brukerMedUtenAktiviteter, response)).isTrue()
-        Assertions.assertThat(userExistsInResponse(brukerMedSokeAvtale, response)).isFalse()
-    }
-
-    @Test
-    fun skal_hente_ut_alle_brukere_med_tiltak() {
-        val brukerMedTiltak = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("tiltak"),
-        )
-
-        val brukerMedBehandling = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("behandling"),
-        )
-
-        val brukerUtenAktiviteter = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().get(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-        )
-
-        val liste = listOf(brukerMedTiltak, brukerMedBehandling, brukerUtenAktiviteter)
-        skrivTilIndeksOgRefresh(liste)
-
-        val filterValg = getFiltervalgDefaults().copy(
-            ferdigfilterListe = emptyList(),
-            aktiviteter = mapOf(AktivitetFilterverdier.TILTAK to AktivitetAvansertFilterverdier.JA)
-        )
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(1)
-        Assertions.assertThat(userExistsInResponse(brukerMedTiltak, response)).isTrue()
-        Assertions.assertThat(userExistsInResponse(brukerMedBehandling, response)).isFalse()
-        Assertions.assertThat(userExistsInResponse(brukerUtenAktiviteter, response)).isFalse()
-    }
-
-    @Test
-    fun skal_hente_ut_alle_brukere_som_ikke_har_tiltak() {
-        val brukerMedTiltak = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("tiltak"),
-            tiltak = setOf("VASV"),
-        )
-
-        val brukerMedBehandling = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            aktiviteter = setOf("behandling"),
-        )
-
-        val brukerUtenAktiviteter = PortefoljebrukerOpensearchModell(
-            aktoer_id = randomAktorId().toString(),
-            fnr = randomFnr().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-        )
-
-        val liste = listOf(brukerMedTiltak, brukerMedBehandling, brukerUtenAktiviteter)
-
-        skrivTilIndeksOgRefresh(liste)
-
-        val filterValg = getFiltervalgDefaults().copy(
-            ferdigfilterListe = emptyList(),
-            aktiviteter = mapOf(AktivitetFilterverdier.TILTAK to AktivitetAvansertFilterverdier.NEI)
-        )
-
-        val response = opensearchService.hentUsensurerteBrukereFraIndeks(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.IKKE_SATT,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        Assertions.assertThat(response.antall).isEqualTo(2)
-        Assertions.assertThat(userExistsInResponse(brukerMedBehandling, response)).isTrue()
-        Assertions.assertThat(userExistsInResponse(brukerUtenAktiviteter, response)).isTrue()
-        Assertions.assertThat(userExistsInResponse(brukerMedTiltak, response)).isFalse()
-    }
-
-
-
-
-    private fun userExistsInResponse(bruker: PortefoljebrukerOpensearchModell, brukere: OpensearchBrukereMedAntall): Boolean {
-        return brukere.brukere.any { bruker.fnr == it.fnr }
-    }
-
-    private fun facetResultCountForVeileder(testVeileder1: String, portefoljestorrelser: FacetResults): Long {
-        return portefoljestorrelser.facetResults.stream().filter { it: Facet -> testVeileder1 == it.value }
-            .map { obj: Facet -> obj.count }.toList().first()
+    private fun assertTreff(respons: OpensearchBrukereMedAntall, vararg forventet: PortefoljebrukerOpensearchModell) {
+        assertThat(respons.antall).isEqualTo(forventet.size)
+        assertThat(respons.brukere.map { it.fnr }).containsExactlyInAnyOrderElementsOf(forventet.map { it.fnr })
     }
 
     companion object {
-        private val LITE_PRIVILEGERT_VEILEDER: String = randomVeilederId().value!!
+        @JvmStatic
+        fun aktivitetsfiltre(): List<Arguments> = with(Aktivitetsbruker.entries) {
+            listOf(
+                Arguments.of(
+                    AktivitetFilterverdier.SOKEAVTALE,
+                    AktivitetAvansertFilterverdier.JA,
+                    listOf(Aktivitetsbruker.MED_SOKEAVTALE)
+                ),
+                Arguments.of(
+                    AktivitetFilterverdier.SOKEAVTALE,
+                    AktivitetAvansertFilterverdier.NEI,
+                    minus(Aktivitetsbruker.MED_SOKEAVTALE)
+                ),
+                Arguments.of(
+                    AktivitetFilterverdier.TILTAK,
+                    AktivitetAvansertFilterverdier.JA,
+                    listOf(Aktivitetsbruker.MED_TILTAK)
+                ),
+                Arguments.of(
+                    AktivitetFilterverdier.TILTAK,
+                    AktivitetAvansertFilterverdier.NEI,
+                    minus(Aktivitetsbruker.MED_TILTAK)
+                ),
+            )
+        }
     }
 }
