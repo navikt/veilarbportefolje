@@ -7,5 +7,5 @@ class SisteDialogMeldingDTO (
 
 class DialogReferenseDTO (
     val tidspunkt: String,
-    val id: String,
+    val dialogId: Long,
 )

@@ -24,13 +24,13 @@ class SisteAktivitetService (
         /*kafkaRecordValue kan være null når produsenten sender tombstone i Kafka-verdien,
           som en indikator for at bruker ikke lenger er under oppfølging*/
         if (kafkaRecordValue == null) {
-            secureLog.info("Fikk tombstone for aktor_id: {}. Sletter siste aktivitet for bruker.", kafkaKey)
+            secureLog.info("Fikk tombstone for aktor_id: {}. Sletter siste aktivitet for bruker.", kafkaKey.get())
             sisteAktivitetRepository.slettSisteAktivitet(kafkaKey)
             return
         }
 
         if(!oppfolgingRepository.erUnderOppfolgingOgErAktivIdent(kafkaKey)) {
-            secureLog.info("Bruker med aktor_id: {} er ikke under oppfølging eller er ikke aktiv ident. Sletter siste aktivitet for bruker.", kafkaKey)
+            secureLog.info("Bruker med aktor_id: {} er ikke under oppfølging eller er ikke aktiv ident. Sletter siste aktivitet for bruker.", kafkaKey.get())
             sisteAktivitetRepository.slettSisteAktivitet(kafkaKey)
             return
         }

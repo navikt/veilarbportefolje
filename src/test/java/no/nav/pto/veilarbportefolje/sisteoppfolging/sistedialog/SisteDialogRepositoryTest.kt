@@ -27,8 +27,8 @@ class SisteDialogRepositoryTest(
         repository.oppdaterSisteDialog(
             AktorId.of(aktorId),
             melding(
-                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", "dialog-gammel-veileder"),
-                bruker = DialogReferenseDTO("2026-01-02T10:00:00Z", "dialog-gammel-bruker"),
+                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", 101L),
+                bruker = DialogReferenseDTO("2026-01-02T10:00:00Z", 102L),
             ),
             KafkaRecordMetadata(partition = 1, offset = 10L, key = aktorId),
         )
@@ -37,7 +37,7 @@ class SisteDialogRepositoryTest(
             AktorId.of(aktorId),
             melding(
                 veileder = null,
-                bruker = DialogReferenseDTO("2026-02-01T10:00:00Z", "dialog-ny"),
+                bruker = DialogReferenseDTO("2026-02-01T10:00:00Z", 202L),
             ),
             KafkaRecordMetadata(partition = 3, offset = 21L, key = aktorId),
         )
@@ -53,7 +53,7 @@ class SisteDialogRepositoryTest(
 
         assertThat(rows).hasSize(1)
         assertThat(rows.single())
-            .containsEntry(DIALOG_ID.lowercase(), "dialog-ny")
+            .containsEntry(DIALOG_ID.lowercase(), "202")
             .containsEntry(AKTOR_ID.lowercase(), aktorId)
             .containsEntry(TIDSPUNKT.lowercase(), "2026-02-01T10:00:00Z")
             .containsEntry(HENDELSES_TYPE.lowercase(), "sisteMeldingBruker")
@@ -68,7 +68,7 @@ class SisteDialogRepositoryTest(
         repository.oppdaterSisteDialog(
             AktorId.of(aktorId),
             melding(
-                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", "dialog-gammel"),
+                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", 301L),
                 bruker = null,
             ),
             KafkaRecordMetadata(partition = 0, offset = 1L, key = aktorId),
@@ -89,7 +89,7 @@ class SisteDialogRepositoryTest(
         repository.oppdaterSisteDialog(
             AktorId.of(aktorId),
             melding(
-                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", "dialog"),
+                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", 401L),
                 bruker = null,
             ),
             KafkaRecordMetadata(partition = 0, offset = 1L, key = aktorId),

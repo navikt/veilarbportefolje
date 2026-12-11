@@ -28,7 +28,7 @@ class SisteDialogRepository(private val db: JdbcTemplate) {
             "sisteMeldingBruker" to sisteDialogMeldingDTO.sisteMeldingBruker,
         )
 
-        secureLog.info("Lagrer nye dialog-hendelser for aktor_id: {}", aktorId)
+        secureLog.info("Lagrer nye siste dialog hendelser for aktor_id: {}", aktorId.get())
 
         hendelser.forEach { (hendelsesType, dialog) ->
             if (dialog != null) {
@@ -46,7 +46,7 @@ class SisteDialogRepository(private val db: JdbcTemplate) {
                             $RAD_SIST_ENDRET
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                     """.trimIndent(),
-                    dialog.id,
+                    dialog.dialogId.toString(),
                     aktorId.get(),
                     dialog.tidspunkt,
                     hendelsesType,
@@ -59,7 +59,7 @@ class SisteDialogRepository(private val db: JdbcTemplate) {
     }
 
     fun slettSisteDialog(aktorId: AktorId) {
-        secureLog.info("Sletter siste dialog for aktor_id: {}, siden bruker har fått ny dialog-hendelse", aktorId)
+        secureLog.info("Sletter siste dialog for aktor_id: {}, siden bruker har fått ny dialog hendelse", aktorId.get())
         db.update("DELETE FROM ${TABLE_NAME} WHERE ${AKTOR_ID} = ?", aktorId.get())
     }
 }

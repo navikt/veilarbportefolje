@@ -4,6 +4,7 @@ import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGING_HENDELSE_AKTIVITET
 import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGING_HENDELSE_AKTIVITET.*
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
+import no.nav.pto.veilarbportefolje.util.SecureLog.secureLog
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
@@ -27,6 +28,8 @@ class SisteAktivitetRepository(private val db: JdbcTemplate) {
             "sisteGjennomforteMote" to sisteOppfolgingsAktivitetMelding.sisteGjennomforteMote,
             "nestePlanlagteMote" to sisteOppfolgingsAktivitetMelding.nestePlanlagteMote,
         )
+
+        secureLog.info("Lagrer nye siste aktivitet hendelser for aktor_id: {}", aktorId.get())
 
         hendelser.forEach { (hendelsesType, aktivitet) ->
             if (aktivitet != null) {
@@ -57,6 +60,7 @@ class SisteAktivitetRepository(private val db: JdbcTemplate) {
     }
 
     fun slettSisteAktivitet(aktorId: AktorId) {
+        secureLog.info("Sletter siste aktivitet for aktor_id: {}, siden bruker har fått ny siste aktivitet hendelse", aktorId.get())
         db.update("DELETE FROM $TABLE_NAME WHERE $AKTOR_ID = ?", aktorId.get())
     }
 }
