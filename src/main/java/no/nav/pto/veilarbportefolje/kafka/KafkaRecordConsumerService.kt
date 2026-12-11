@@ -25,7 +25,7 @@ abstract class KafkaRecordConsumerService<T> : KafkaCommonConsumerService<T>() {
         behandleKafkaMeldingMedMetadata(kafkaRecord.value(), KafkaRecordMetadata(kafkaRecord.partition(), kafkaRecord.offset(), kafkaRecord.key().toString()))
     }
 
-    protected abstract fun behandleKafkaMeldingMedMetadata(kafkaRecord: T, kafkaRecordMetadata: KafkaRecordMetadata)
+    protected abstract fun behandleKafkaMeldingMedMetadata(kafkaRecordValue: T?, kafkaRecordMetadata: KafkaRecordMetadata)
 
     public fun loggKafkaRecordMetadata(kafkaRecord: ConsumerRecord<Long, T>) {
         //midlertidlig løsning for å logge kafka-record metadata til secure-logg.

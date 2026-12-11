@@ -1,11 +1,11 @@
 package no.nav.pto.veilarbportefolje.sisteoppfolging.sistedialog
 
 class SisteDialogMeldingDTO (
-    val sisteMeldingVeileder: DialogReferenseDTO?,
-    val sisteMeldingBruker: DialogReferenseDTO?
+    val sisteMeldingVeileder: DialogHendelseDTO?,
+    val sisteMeldingBruker: DialogHendelseDTO?
 )
 
-class DialogReferenseDTO (
+class DialogHendelseDTO (
     val tidspunkt: String,
     val id: String,
 )

@@ -4,6 +4,7 @@ import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.database.PostgresTable
 import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGING_HENDELSE_DIALOG.*
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
+import no.nav.pto.veilarbportefolje.util.SecureLog.secureLog
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
@@ -26,6 +27,8 @@ class SisteDialogRepository(private val db: JdbcTemplate) {
             "sisteMeldingVeileder" to sisteDialogMeldingDTO.sisteMeldingVeileder,
             "sisteMeldingBruker" to sisteDialogMeldingDTO.sisteMeldingBruker,
         )
+
+        secureLog.info("Lagrer nye dialog-hendelser for aktor_id: {}", aktorId)
 
         hendelser.forEach { (hendelsesType, dialog) ->
             if (dialog != null) {
@@ -56,6 +59,7 @@ class SisteDialogRepository(private val db: JdbcTemplate) {
     }
 
     fun slettSisteDialog(aktorId: AktorId) {
+        secureLog.info("Sletter siste dialog for aktor_id: {}, siden bruker har fått ny dialog-hendelse", aktorId)
         db.update("DELETE FROM ${TABLE_NAME} WHERE ${AKTOR_ID} = ?", aktorId.get())
     }
 }
