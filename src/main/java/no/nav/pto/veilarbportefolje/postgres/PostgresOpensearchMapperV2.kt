@@ -9,10 +9,7 @@ import no.nav.pto.veilarbportefolje.cv.CVRepositoryV2
 import no.nav.pto.veilarbportefolje.domene.HuskelappForBruker
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.SykmeldtForOpensearch
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriRepository
-import no.nav.pto.veilarbportefolje.hendelsesfilter.Hendelse
 import no.nav.pto.veilarbportefolje.hendelsesfilter.HendelseRepository
-import no.nav.pto.veilarbportefolje.hendelsesfilter.IngenHendelseForPersonException
-import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
 import no.nav.pto.veilarbportefolje.huskelapp.HuskelappRepository
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerRepositoryV3
@@ -236,22 +233,21 @@ class PostgresOpensearchMapperV2(
         brukere: List<PortefoljebrukerOpensearchModell>,
         fnrIdenterPerBruker: Map<NorskIdent, List<NorskIdentMedHistorikk>>
     ) {
+        val alleFnrIdenter = alleIdenter(fnrIdenterPerBruker).map { NorskIdentType.of(it) }
+        val eldsteHendelserPerIdent = hendelseRepository
+            .getEldstePerIdentOgKategori(alleFnrIdenter)
+            .groupBy { it.personIdent.get() }
+
         brukere.forEach { bruker ->
             val identer = bruker.fnr?.let { fnrIdenterPerBruker[it] } ?: emptyList()
-            val fnrIdenter = identer.map { NorskIdentType.of(it.fnr) }
-
-            bruker.hendelser = Kategori.entries.mapNotNull { kategori ->
-                hentEldsteHendelse(fnrIdenter, kategori)?.let { kategori to it.hendelse }
-            }.toMap()
+            bruker.hendelser = identer
+                .flatMap { eldsteHendelserPerIdent[it.fnr].orEmpty() }
+                .groupBy { it.kategori }
+                .mapValues { (_, hendelserIKategori) ->
+                    hendelserIKategori.minBy { it.hendelse.dato }.hendelse
+                }
         }
     }
-
-    private fun hentEldsteHendelse(fnrIdenter: List<NorskIdentType>, kategori: Kategori): Hendelse? =
-        try {
-            hendelseRepository.getEldste(fnrIdenter, kategori)
-        } catch (_: IngenHendelseForPersonException) {
-            null
-        }
 
     private fun flettInnSykmeldt(
         brukere: List<PortefoljebrukerOpensearchModell>,
