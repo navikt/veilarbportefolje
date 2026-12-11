@@ -56,7 +56,7 @@ import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.siste14aVedtak.Siste14a
 import no.nav.pto.veilarbportefolje.persononinfo.PdlBrukerdataKafkaService;
 import no.nav.pto.veilarbportefolje.persononinfo.PdlResponses.PdlDokument;
 import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetService;
-import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteOppfolgingsAktivitetMelding;
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetMeldingDTO;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestKafkaMelding;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestService;
 import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeService;
@@ -223,25 +223,15 @@ public class KafkaConfigCommon {
                                         Deserializers.jsonDeserializer(UtdanningsAktivitetDTO.class),
                                         utdanningsAktivitetService::behandleKafkaRecord
                                 ),
-                        new KafkaConsumerClientBuilder.TopicConfig<String, SisteOppfolgingsAktivitetMelding>()
+                        new KafkaConsumerClientBuilder.TopicConfig<String, SisteAktivitetMeldingDTO>()
                                 .withLogging()
                                 .withMetrics(prometheusMeterRegistry)
                                 .withStoreOnFailure(consumerRepository)
                                 .withConsumerConfig(
                                         Topic.SISTE_AKTIVITET_TOPIC.topicName,
                                         Deserializers.stringDeserializer(),
-                                        Deserializers.jsonDeserializer(SisteOppfolgingsAktivitetMelding.class),
+                                        Deserializers.jsonDeserializer(SisteAktivitetMeldingDTO.class),
                                         sisteAktivitetService::behandleKafkaRecord
-                                ),
-                        new KafkaConsumerClientBuilder.TopicConfig<String, SisteDialogMeldingDTO>()
-                                .withLogging()
-                                .withMetrics(prometheusMeterRegistry)
-                                .withStoreOnFailure(consumerRepository)
-                                .withConsumerConfig(
-                                        Topic.SISTE_DIALOG_TOPIC.topicName,
-                                        Deserializers.stringDeserializer(),
-                                        Deserializers.jsonDeserializer(SisteDialogMeldingDTO.class),
-                                        sisteDialogService::behandleKafkaRecord
                                 ),
                         new KafkaConsumerClientBuilder.TopicConfig<String, SisteDialogMeldingDTO>()
                                 .withLogging()

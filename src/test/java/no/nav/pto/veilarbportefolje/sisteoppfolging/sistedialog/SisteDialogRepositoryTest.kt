@@ -27,8 +27,8 @@ class SisteDialogRepositoryTest(
         repository.oppdaterSisteDialog(
             AktorId.of(aktorId),
             melding(
-                veileder = SisteDialog("2026-01-01T10:00:00Z", "dialog-gammel-veileder"),
-                bruker = SisteDialog("2026-01-02T10:00:00Z", "dialog-gammel-bruker"),
+                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", "dialog-gammel-veileder"),
+                bruker = DialogReferenseDTO("2026-01-02T10:00:00Z", "dialog-gammel-bruker"),
             ),
             KafkaRecordMetadata(partition = 1, offset = 10L, key = aktorId),
         )
@@ -37,7 +37,7 @@ class SisteDialogRepositoryTest(
             AktorId.of(aktorId),
             melding(
                 veileder = null,
-                bruker = SisteDialog("2026-02-01T10:00:00Z", "dialog-ny"),
+                bruker = DialogReferenseDTO("2026-02-01T10:00:00Z", "dialog-ny"),
             ),
             KafkaRecordMetadata(partition = 3, offset = 21L, key = aktorId),
         )
@@ -68,7 +68,7 @@ class SisteDialogRepositoryTest(
         repository.oppdaterSisteDialog(
             AktorId.of(aktorId),
             melding(
-                veileder = SisteDialog("2026-01-01T10:00:00Z", "dialog-gammel"),
+                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", "dialog-gammel"),
                 bruker = null,
             ),
             KafkaRecordMetadata(partition = 0, offset = 1L, key = aktorId),
@@ -89,7 +89,7 @@ class SisteDialogRepositoryTest(
         repository.oppdaterSisteDialog(
             AktorId.of(aktorId),
             melding(
-                veileder = SisteDialog("2026-01-01T10:00:00Z", "dialog"),
+                veileder = DialogReferenseDTO("2026-01-01T10:00:00Z", "dialog"),
                 bruker = null,
             ),
             KafkaRecordMetadata(partition = 0, offset = 1L, key = aktorId),
@@ -108,8 +108,8 @@ class SisteDialogRepositoryTest(
         )!!
 
     private fun melding(
-        veileder: SisteDialog?,
-        bruker: SisteDialog?,
+        veileder: DialogReferenseDTO?,
+        bruker: DialogReferenseDTO?,
     ) = SisteDialogMeldingDTO(
         sisteMeldingVeileder = veileder,
         sisteMeldingBruker = bruker,

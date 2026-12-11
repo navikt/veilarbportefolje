@@ -19,7 +19,7 @@ class SisteAktivitetServiceTest {
     @Test
     fun `lagrer melding nar bruker er under oppfolging med aktiv ident`() {
         val aktorId = "aktor-id"
-        val melding = SisteOppfolgingsAktivitetMelding(
+        val melding = SisteAktivitetMeldingDTO(
             sisteSamtalereferat = null,
             sisteGjennomforteMote = null,
             nestePlanlagteMote = null,
@@ -37,7 +37,7 @@ class SisteAktivitetServiceTest {
     @Test
     fun `sletter tidligere data og ignorerer vanlig melding nar bruker ikke er under oppfolging`() {
         val aktorId = "aktor-id"
-        val melding = SisteOppfolgingsAktivitetMelding(
+        val melding = SisteAktivitetMeldingDTO(
             sisteSamtalereferat = null,
             sisteGjennomforteMote = null,
             nestePlanlagteMote = null,
@@ -56,7 +56,7 @@ class SisteAktivitetServiceTest {
     @Test
     fun `sletter tombstone uten oppfolgingssjekk`() {
         val aktorId = "aktor-id"
-        val record = ConsumerRecord<String, SisteOppfolgingsAktivitetMelding?>(
+        val record = ConsumerRecord<String, SisteAktivitetMeldingDTO?>(
             "siste-aktivitet-hendelse-v1",
             2,
             42L,

@@ -14,7 +14,7 @@ class SisteAktivitetRepository(private val db: JdbcTemplate) {
     @Transactional
     fun  oppdaterSisteAktivitet(
         aktorId: AktorId,
-        sisteOppfolgingsAktivitetMelding: SisteOppfolgingsAktivitetMelding,
+        sisteOppfolgingsAktivitetMelding: SisteAktivitetMeldingDTO,
         metadata: KafkaRecordMetadata,
     ) {
 

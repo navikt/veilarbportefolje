@@ -10,10 +10,10 @@ import org.springframework.stereotype.Service
 class SisteAktivitetService (
     private val sisteAktivitetRepository: SisteAktivitetRepository,
     private val oppfolgingRepository: OppfolgingRepositoryV2,
-) : KafkaRecordConsumerService<SisteOppfolgingsAktivitetMelding?>() {
+) : KafkaRecordConsumerService<SisteAktivitetMeldingDTO?>() {
 
     override fun behandleKafkaMeldingMedMetadata(
-        kafkaRecord: SisteOppfolgingsAktivitetMelding?,
+        kafkaRecord: SisteAktivitetMeldingDTO?,
         kafkaRecordMetadata: KafkaRecordMetadata
     ) {
         val kafkaKey = AktorId.of(requireNotNull(kafkaRecordMetadata.key) {

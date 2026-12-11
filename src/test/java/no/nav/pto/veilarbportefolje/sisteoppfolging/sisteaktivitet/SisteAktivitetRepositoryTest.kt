@@ -26,9 +26,9 @@ class SisteAktivitetRepositoryTest(
         repository.oppdaterSisteAktivitet(
             AktorId.of(aktorId),
             melding(
-                samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet-samtale"),
-                gjennomforteMote = SisteAktivitet("2026-01-02T10:00:00Z", "aktivitet-gjennomforte"),
-                nesteMote = SisteAktivitet("2026-01-03T10:00:00Z", "aktivitet-planlagt"),
+                samtale = AktivitetReferenseDTO("2026-01-01T10:00:00Z", "aktivitet-samtale"),
+                gjennomforteMote = AktivitetReferenseDTO("2026-01-02T10:00:00Z", "aktivitet-gjennomforte"),
+                nesteMote = AktivitetReferenseDTO("2026-01-03T10:00:00Z", "aktivitet-planlagt"),
             ),
             KafkaRecordMetadata(partition = 1, offset = 10L, key = aktorId),
         )
@@ -37,7 +37,7 @@ class SisteAktivitetRepositoryTest(
             AktorId.of(aktorId),
             melding(
                 samtale = null,
-                gjennomforteMote = SisteAktivitet("2026-02-01T10:00:00Z", "aktivitet-ny"),
+                gjennomforteMote = AktivitetReferenseDTO("2026-02-01T10:00:00Z", "aktivitet-ny"),
                 nesteMote = null,
             ),
             KafkaRecordMetadata(partition = 3, offset = 21L, key = aktorId),
@@ -70,7 +70,7 @@ class SisteAktivitetRepositoryTest(
         repository.oppdaterSisteAktivitet(
             AktorId.of(aktorId),
             melding(
-                samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet-gammel"),
+                samtale = AktivitetReferenseDTO("2026-01-01T10:00:00Z", "aktivitet-gammel"),
                 gjennomforteMote = null,
                 nesteMote = null,
             ),
@@ -92,7 +92,7 @@ class SisteAktivitetRepositoryTest(
         repository.oppdaterSisteAktivitet(
             AktorId.of(aktorId),
             melding(
-                samtale = SisteAktivitet("2026-01-01T10:00:00Z", "aktivitet"),
+                samtale = AktivitetReferenseDTO("2026-01-01T10:00:00Z", "aktivitet"),
                 gjennomforteMote = null,
                 nesteMote = null,
             ),
@@ -112,10 +112,10 @@ class SisteAktivitetRepositoryTest(
         )!!
 
     private fun melding(
-        samtale: SisteAktivitet?,
-        gjennomforteMote: SisteAktivitet?,
-        nesteMote: SisteAktivitet?,
-    ) = SisteOppfolgingsAktivitetMelding(
+        samtale: AktivitetReferenseDTO?,
+        gjennomforteMote: AktivitetReferenseDTO?,
+        nesteMote: AktivitetReferenseDTO?,
+    ) = SisteAktivitetMeldingDTO(
         sisteSamtalereferat = samtale,
         sisteGjennomforteMote = gjennomforteMote,
         nestePlanlagteMote = nesteMote,

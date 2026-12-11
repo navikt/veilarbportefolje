@@ -23,8 +23,8 @@ class SisteDialogServiceTest {
     fun `lagrer melding nar bruker er under oppfolging med aktiv ident`() {
         val aktorId = "aktor-id"
         val melding = SisteDialogMeldingDTO(
-            sisteMeldingVeileder = SisteDialog("2026-01-01T10:00:00Z", "dialog-veileder"),
-            sisteMeldingBruker = SisteDialog("2026-01-02T10:00:00Z", "dialog-bruker"),
+            sisteMeldingVeileder = DialogReferenseDTO("2026-01-01T10:00:00Z", "dialog-veileder"),
+            sisteMeldingBruker = DialogReferenseDTO("2026-01-02T10:00:00Z", "dialog-bruker"),
         )
         val metadata = KafkaRecordMetadata(partition = 2, offset = 42L, key = aktorId)
         `when`(oppfolgingRepository.erUnderOppfolgingOgErAktivIdent(AktorId.of(aktorId))).thenReturn(true)
@@ -40,7 +40,7 @@ class SisteDialogServiceTest {
     fun `sletter dialog nar bruker ikke er under oppfolging`() {
         val aktorId = "aktor-id"
         val melding = SisteDialogMeldingDTO(
-            sisteMeldingVeileder = SisteDialog("2026-01-01T10:00:00Z", "dialog-veileder"),
+            sisteMeldingVeileder = DialogReferenseDTO("2026-01-01T10:00:00Z", "dialog-veileder"),
             sisteMeldingBruker = null,
         )
         `when`(oppfolgingRepository.erUnderOppfolgingOgErAktivIdent(AktorId.of(aktorId))).thenReturn(false)
