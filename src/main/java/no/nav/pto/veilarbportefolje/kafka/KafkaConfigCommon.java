@@ -45,6 +45,8 @@ import no.nav.pto.veilarbportefolje.opensearch.MetricsReporter;
 import no.nav.pto.veilarbportefolje.oppfolging.*;
 import no.nav.pto.veilarbportefolje.oppfolging.dto.ManuellStatusDTO;
 import no.nav.pto.veilarbportefolje.oppfolging.dto.NyForVeilederDTO;
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sistedialog.SisteDialogMeldingDTO;
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sistedialog.SisteDialogService;
 import no.nav.pto.veilarbportefolje.sisteoppfolgingsperiode.SisteOppfolgingsPeriodeDTO;
 import no.nav.pto.veilarbportefolje.oppfolging.dto.VeilederTilordnetDTO;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerServiceV2;
@@ -123,7 +125,9 @@ public class KafkaConfigCommon {
 
         AIVEN_AKTIVITER_TOPIC("pto.aktivitet-portefolje-v1"),
 
-        SISTE_AKTIVITET_TOPIC("siste-aktivitet-hendelse-v1"),
+        SISTE_AKTIVITET_TOPIC("dab.siste-aktivitet-hendelse-v1"),
+
+        SISTE_DIALOG_TOPIC("dab.siste-dialog-hendelse-v1"),
 
         UTDANNINGS_AKTIVITET_ARENA_TOPIC("teamarenanais.aapen-arena-utdanningsaktivitetendret-v1-" + requireKafkaTopicPostfix()),
 
@@ -202,7 +206,8 @@ public class KafkaConfigCommon {
             VeilederTilordnetService veilederTilordnetService,
             YtelserKafkaService ytelserKafkaService,
             YtelsesService ytelsesService,
-            SisteAktivitetService sisteAktivitetService
+            SisteAktivitetService sisteAktivitetService,
+            SisteDialogService sisteDialogService
     ) {
         KafkaConsumerRepository consumerRepository = new PostgresJdbcTemplateConsumerRepository(jdbcTemplate);
         MeterRegistry prometheusMeterRegistry = new MetricsReporter.ProtectedPrometheusMeterRegistry();
@@ -227,6 +232,26 @@ public class KafkaConfigCommon {
                                         Deserializers.stringDeserializer(),
                                         Deserializers.jsonDeserializer(SisteOppfolgingsAktivitetMelding.class),
                                         sisteAktivitetService::behandleKafkaRecord
+                                ),
+                        new KafkaConsumerClientBuilder.TopicConfig<String, SisteDialogMeldingDTO>()
+                                .withLogging()
+                                .withMetrics(prometheusMeterRegistry)
+                                .withStoreOnFailure(consumerRepository)
+                                .withConsumerConfig(
+                                        Topic.SISTE_DIALOG_TOPIC.topicName,
+                                        Deserializers.stringDeserializer(),
+                                        Deserializers.jsonDeserializer(SisteDialogMeldingDTO.class),
+                                        sisteDialogService::behandleKafkaRecord
+                                ),
+                        new KafkaConsumerClientBuilder.TopicConfig<String, SisteDialogMeldingDTO>()
+                                .withLogging()
+                                .withMetrics(prometheusMeterRegistry)
+                                .withStoreOnFailure(consumerRepository)
+                                .withConsumerConfig(
+                                        Topic.SISTE_DIALOG_TOPIC.topicName,
+                                        Deserializers.stringDeserializer(),
+                                        Deserializers.jsonDeserializer(SisteDialogMeldingDTO.class),
+                                        sisteDialogService::behandleKafkaRecord
                                 ),
                         new KafkaConsumerClientBuilder.TopicConfig<String, GruppeAktivitetDTO>()
                                 .withLogging()
