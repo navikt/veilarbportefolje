@@ -13,37 +13,42 @@ import java.time.ZonedDateTime
 class SisteOppfolgingsPeriodeService(
     val sisteOppfolgingsPeriodeRepository: SisteOppfolgingsPeriodeRepository,
     val oppfolgingAvsluttetService: OppfolgingAvsluttetService
-) : KafkaRecordConsumerService<SisteOppfolgingsPeriodeDTO>() {
+) : KafkaRecordConsumerService<SisteOppfolgingsPeriodeDTO?>() {
     private val log = LoggerFactory.getLogger(SisteOppfolgingsPeriodeService::class.java)
 
     public override fun behandleKafkaMeldingMedMetadata(
-        kafkaRecord: SisteOppfolgingsPeriodeDTO,
+        kafkaRecordValue: SisteOppfolgingsPeriodeDTO?,
         kafkaRecordMetadata: KafkaRecordMetadata
     ) {
-        if (kafkaRecord.aktorId.isEmpty()) {
-            log.warn("Ugyldig kafka-record for siste oppfolging periode med oppfolgingsperiodeUuid: " + kafkaRecord.oppfolgingsperiodeUuid)
+        if (kafkaRecordValue == null) {
+            log.warn("Motatt kafka-record med null verdi for siste-oppfølgingsperiode. Ignorerer meldingen  med nøkkelen: {}.", kafkaRecordMetadata.key)
             return
         }
 
-        when (kafkaRecord) {
+        if (kafkaRecordValue.aktorId.isEmpty()) {
+            log.warn("Ugyldig kafka-record for siste oppfolging periode med oppfolgingsperiodeUuid: {}", kafkaRecordValue.oppfolgingsperiodeUuid)
+            return
+        }
+
+        when (kafkaRecordValue) {
             is StartOppfolgingsperiodeDTO -> {
-                sisteOppfolgingsPeriodeRepository.oppdaterOppfolgingsperiode(kafkaRecord, kafkaRecordMetadata)
+                sisteOppfolgingsPeriodeRepository.oppdaterOppfolgingsperiode(kafkaRecordValue, kafkaRecordMetadata)
             }
 
             is EndreOppfolgingsKontorDTO -> {
-                sisteOppfolgingsPeriodeRepository.oppdaterOppfolgingsKontor(kafkaRecord, kafkaRecordMetadata)
+                sisteOppfolgingsPeriodeRepository.oppdaterOppfolgingsKontor(kafkaRecordValue, kafkaRecordMetadata)
             }
 
             is AvsluttetOppfolgingsperiodeDTO -> {
-                val startTidspunkt = ZonedDateTime.parse(kafkaRecord.startTidspunkt)
-                val sluttTidspunkt = ZonedDateTime.parse(kafkaRecord.sluttTidspunkt)
+                val startTidspunkt = ZonedDateTime.parse(kafkaRecordValue.startTidspunkt)
+                val sluttTidspunkt = ZonedDateTime.parse(kafkaRecordValue.sluttTidspunkt)
 
                 if (startTidspunkt.isAfter(sluttTidspunkt)) {
-                    log.error("Ugyldig start/slutt dato for siste oppfolging periode på bruker: " + kafkaRecord.aktorId)
+                    log.error("Ugyldig start/slutt dato for siste oppfolging periode på bruker: {}", kafkaRecordValue.aktorId)
                     return
                 }
                 oppfolgingAvsluttetService.behandleAvsluttOppfolgingsperiode(
-                    AktorId.of(kafkaRecord.aktorId),
+                    AktorId.of(kafkaRecordValue.aktorId),
                     sluttTidspunkt
                 )
             }
