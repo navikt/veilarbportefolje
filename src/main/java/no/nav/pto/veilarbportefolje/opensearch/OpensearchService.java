@@ -16,6 +16,7 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.StatustallResponse.Statust
 import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository;
 import no.nav.pto.veilarbportefolje.persononinfo.domene.NorskIdentMedHistorikk;
 import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.TestOnly;
 import org.opensearch.action.search.SearchRequest;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.client.RequestOptions;
@@ -64,6 +65,7 @@ public class OpensearchService {
         return new BrukereMedAntall(sok.resultat().antall(), brukere);
     }
 
+    @TestOnly
     OpensearchBrukereMedAntall hentUsensurerteBrukereFraIndeks(
             String enhetId,
             Optional<String> veilederIdent,

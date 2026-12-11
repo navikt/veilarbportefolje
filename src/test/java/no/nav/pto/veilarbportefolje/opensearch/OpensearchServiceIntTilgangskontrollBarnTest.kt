@@ -4,6 +4,8 @@ import no.nav.poao_tilgang.client.Decision
 import no.nav.poao_tilgang.client.Decision.Deny
 import no.nav.poao_tilgang.client.Decision.Permit
 import no.nav.pto.veilarbportefolje.auth.PoaoTilgangWrapper
+import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
+import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.BarnUnder18Aar
 import no.nav.pto.veilarbportefolje.domene.filtervalg.Filtervalg
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
@@ -11,10 +13,13 @@ import no.nav.pto.veilarbportefolje.opensearch.OpensearchServiceIntTilgangskontr
 import no.nav.pto.veilarbportefolje.persononinfo.barnUnder18Aar.BarnUnder18AarData
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
+import java.util.*
 
 class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
     private val opensearchService: OpensearchService,
@@ -32,6 +37,30 @@ class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
         skrivTilIndeksOgRefresh(brukere.values.toList())
 
         assertTreff(opensearchService.hentTreffForFiltervalg(enhet, case.filtervalg), case.forventet.map(brukere::getValue))
+    }
+
+    @Test
+    fun `hentBrukere skal fjerne barn veileder ikke har tilgang til fra frontendmodellen`() {
+        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode6()).thenReturn(tilgang(false))
+        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(tilgang(true))
+
+        val enhet = randomNavKontor().value
+        val bruker = lagBruker(enhet) {
+            barn_under_18_aar = listOf(barn(8), barn(5, "6"), barn(4, "7"), barn(3, "19"))
+        }
+        skrivTilIndeksOgRefresh(listOf(bruker))
+
+        val resultat = opensearchService.hentBrukere(
+            enhet,
+            Optional.empty(),
+            Sorteringsrekkefolge.IKKE_SATT,
+            Sorteringsfelt.IKKE_SATT,
+            harBarn,
+            null,
+            null
+        )
+
+        assertThat(resultat.brukere.single().barnUnder18AarData).containsExactlyInAnyOrder(barn(8), barn(4, "7"))
     }
 
     private fun tilgang(harTilgang: Boolean): Decision = if (harTilgang) Permit else Deny("", "")

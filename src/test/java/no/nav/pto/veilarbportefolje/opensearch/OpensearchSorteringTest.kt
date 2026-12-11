@@ -371,7 +371,7 @@ class OpensearchSorteringTest @Autowired constructor(
 
         private fun barn(vararg diskresjonskoder: String?) = diskresjonskoder.map { BarnUnder18AarData(10, it) }
 
-        // Ett utvalg per felttype. At alle sorteringsfelt peker pa felt i modellen sjekkes i OpensearchSortQueryBuilderTest.
+        // Ett utvalg per felttype.
         @JvmStatic
         fun feltsorteringer() = listOf(
             case(Sorteringsfelt.ETTERNAVN, { etternavn = "A" }, { etternavn = "B" }),
