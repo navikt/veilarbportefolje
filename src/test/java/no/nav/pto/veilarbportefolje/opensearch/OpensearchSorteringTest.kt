@@ -27,7 +27,6 @@ import no.nav.pto.veilarbportefolje.domene.opensearchmodell.UforetrygdForOpensea
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.UngdomsprogramForOpensearch
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Hendelse
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.Endring
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.oppfolgingsvedtak14a.gjeldende14aVedtak.GjeldendeVedtak14a
@@ -38,8 +37,6 @@ import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakstype
 import no.nav.pto.veilarbportefolje.tiltakspenger.domene.TiltakspengerRettighet
 import no.nav.pto.veilarbportefolje.util.DateUtils.toIsoUTC
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
 import no.nav.pto.veilarbportefolje.vedtakstotte.Hovedmal
 import no.nav.pto.veilarbportefolje.vedtakstotte.Innsatsgruppe
@@ -50,9 +47,6 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito.`when`
-import org.opensearch.action.admin.indices.refresh.RefreshRequest
-import org.opensearch.client.RequestOptions
-import org.opensearch.client.RestHighLevelClient
 import org.springframework.beans.factory.annotation.Autowired
 import java.net.URI
 import java.time.LocalDate
@@ -65,7 +59,6 @@ private typealias Bruker = PortefoljebrukerOpensearchModell
 class OpensearchSorteringTest @Autowired constructor(
     private val opensearchService: OpensearchService,
     private val poaoTilgangWrapper: PoaoTilgangWrapper,
-    private val restHighLevelClient: RestHighLevelClient,
 ) : EndToEndTest() {
 
     private lateinit var enhet: String
@@ -107,9 +100,9 @@ class OpensearchSorteringTest @Autowired constructor(
     @ParameterizedTest(name = "{0}")
     @MethodSource("sorteringerSomKreverFilter")
     fun `sortering som avhenger av valgt filter`(case: Sorteringscase) {
-        val lav = bruker(oppsett = case.lavVerdi)
-        val hoy = bruker(oppsett = case.hoyVerdi)
-        skrivOgVent(hoy, lav)
+        val lav = lagBruker(enhet, oppsett = case.lavVerdi)
+        val hoy = lagBruker(enhet, oppsett = case.hoyVerdi)
+        skrivTilIndeksOgRefresh(hoy, lav)
 
         assertThat(hentFnr(case.felt, STIGENDE, case.filtervalg)).containsExactly(lav.fnr, hoy.fnr)
         assertThat(hentFnr(case.felt, SYNKENDE, case.filtervalg)).containsExactly(hoy.fnr, lav.fnr)
@@ -117,10 +110,10 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `skal sortere pa aktorId nar sorteringsfelt ikke er satt`() {
-        val bruker3 = bruker(aktoerId = "3000000000000")
-        val bruker1 = bruker(aktoerId = "1000000000000")
-        val bruker2 = bruker(aktoerId = "2000000000000")
-        skrivOgVent(bruker3, bruker1, bruker2)
+        val bruker3 = lagBruker(enhet) { aktoer_id = "3000000000000" }
+        val bruker1 = lagBruker(enhet) { aktoer_id = "1000000000000" }
+        val bruker2 = lagBruker(enhet) { aktoer_id = "2000000000000" }
+        skrivTilIndeksOgRefresh(bruker3, bruker1, bruker2)
 
         val resultat = hentFnr(Sorteringsfelt.IKKE_SATT, Sorteringsrekkefolge.IKKE_SATT)
 
@@ -129,9 +122,9 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `skal sortere pa aktorId stigende nar flere brukere har lik verdi`() {
-        val bruker2 = bruker(aktoerId = "2000000000000") { etternavn = "Lik" }
-        val bruker1 = bruker(aktoerId = "1000000000000") { etternavn = "Lik" }
-        skrivOgVent(bruker2, bruker1)
+        val bruker2 = lagBruker(enhet) { aktoer_id = "2000000000000"; etternavn = "Lik" }
+        val bruker1 = lagBruker(enhet) { aktoer_id = "1000000000000"; etternavn = "Lik" }
+        skrivTilIndeksOgRefresh(bruker2, bruker1)
 
         assertThat(hentFnr(Sorteringsfelt.ETTERNAVN, STIGENDE)).containsExactly(bruker1.fnr, bruker2.fnr)
         assertThat(hentFnr(Sorteringsfelt.ETTERNAVN, SYNKENDE)).containsExactly(bruker1.fnr, bruker2.fnr)
@@ -140,9 +133,9 @@ class OpensearchSorteringTest @Autowired constructor(
     @ParameterizedTest(name = "{0}")
     @MethodSource("standardsorteringer")
     fun `standardsortering basert pa valgt filter`(case: Sorteringscase) {
-        val tidlig = bruker(aktoerId = "2000000000000", oppsett = case.lavVerdi)
-        val sen = bruker(aktoerId = "1000000000000", oppsett = case.hoyVerdi)
-        skrivOgVent(sen, tidlig)
+        val tidlig = lagBruker(enhet, oppsett = case.lavVerdi).apply { aktoer_id = "2000000000000" }
+        val sen = lagBruker(enhet, oppsett = case.hoyVerdi).apply { aktoer_id = "1000000000000" }
+        skrivTilIndeksOgRefresh(sen, tidlig)
 
         val resultat = hentFnr(Sorteringsfelt.IKKE_SATT, Sorteringsrekkefolge.IKKE_SATT, case.filtervalg)
 
@@ -151,21 +144,21 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `valgte aktiviteter - sorterer pa tidligste utlopsdato blant valgte aktiviteter`() {
-        val tidligst = bruker {
+        val tidligst = lagBruker(enhet) {
             aktiviteter = setOf("egen", "mote")
             aktivitet_egen_utlopsdato = toIsoUTC(SEN)
             aktivitet_mote_utlopsdato = toIsoUTC(TIDLIG)
         }
-        val senest = bruker {
+        val senest = lagBruker(enhet) {
             aktiviteter = setOf("egen")
             aktivitet_egen_utlopsdato = toIsoUTC(MIDT)
         }
-        val utenUtlopsdato = bruker {
+        val utenUtlopsdato = lagBruker(enhet) {
             aktiviteter = setOf("egen")
             aktivitet_egen_utlopsdato = null
             aktivitet_mote_utlopsdato = null
         }
-        skrivOgVent(utenUtlopsdato, senest, tidligst)
+        skrivTilIndeksOgRefresh(utenUtlopsdato, senest, tidligst)
         val filtervalg = getFiltervalgDefaults().copy(
             aktiviteterForenklet = listOf(AktivitetFilterverdier.EGEN, AktivitetFilterverdier.MOTE)
         )
@@ -178,13 +171,13 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `i avtalt aktivitet - sorterer pa tidligste utlopsdato blant alle aktiviteter`() {
-        val tidligst = bruker {
+        val tidligst = lagBruker(enhet) {
             aktivitet_egen_utlopsdato = toIsoUTC(SEN)
             aktivitet_mote_utlopsdato = toIsoUTC(TIDLIG)
         }
-        val senest = bruker { aktivitet_egen_utlopsdato = toIsoUTC(MIDT) }
-        val utenAktivitet = bruker()
-        skrivOgVent(utenAktivitet, senest, tidligst)
+        val senest = lagBruker(enhet) { aktivitet_egen_utlopsdato = toIsoUTC(MIDT) }
+        val utenAktivitet = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(utenAktivitet, senest, tidligst)
 
         assertThat(hentFnr(Sorteringsfelt.I_AVTALT_AKTIVITET, STIGENDE))
             .containsExactly(tidligst.fnr, senest.fnr, utenAktivitet.fnr)
@@ -194,13 +187,13 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `aap rettighetsperiode - sorterer pa hoyeste av maxtid og unntak`() {
-        val hoyesteUnntak = bruker {
+        val hoyesteUnntak = lagBruker(enhet) {
             aapmaxtiduke = 5
             aapunntakukerigjen = 20
         }
-        val kunMaxtid = bruker { aapmaxtiduke = 10 }
-        val utenAap = bruker()
-        skrivOgVent(hoyesteUnntak, kunMaxtid, utenAap)
+        val kunMaxtid = lagBruker(enhet) { aapmaxtiduke = 10 }
+        val utenAap = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(hoyesteUnntak, kunMaxtid, utenAap)
 
         assertThat(hentFnr(Sorteringsfelt.AAP_RETTIGHETSPERIODE, STIGENDE))
             .containsExactly(utenAap.fnr, kunMaxtid.fnr, hoyesteUnntak.fnr)
@@ -210,20 +203,20 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `aap vurderingsfrist ordinar - dato for maxtid, brukere uten noen av delene forst`() {
-        val senDato = bruker {
+        val senDato = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_MAXTID.name
             aapordinerutlopsdato = SEN_DATO
         }
-        val tidligDato = bruker {
+        val tidligDato = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_MAXTID.name
             aapordinerutlopsdato = TIDLIG_DATO
         }
-        val kunMaxtid = bruker {
+        val kunMaxtid = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_MAXTID.name
             aapmaxtiduke = 10
         }
-        val utenDatoOgMaxtid = bruker { ytelse = YtelseMapping.AAP_MAXTID.name }
-        skrivOgVent(senDato, tidligDato, kunMaxtid, utenDatoOgMaxtid)
+        val utenDatoOgMaxtid = lagBruker(enhet) { ytelse = YtelseMapping.AAP_MAXTID.name }
+        skrivTilIndeksOgRefresh(senDato, tidligDato, kunMaxtid, utenDatoOgMaxtid)
         val filtervalg = getFiltervalgDefaults().copy(ytelseAapArena = listOf(YtelseAapArena.HAR_AAP_ORDINAR))
 
         assertThat(hentFnr(Sorteringsfelt.AAP_VURDERINGSFRIST, STIGENDE, filtervalg))
@@ -232,16 +225,16 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `aap vurderingsfrist unntak - sorterer pa utlopsdato, brukere uten dato forst`() {
-        val senDato = bruker {
+        val senDato = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_UNNTAK.name
             utlopsdato = toIsoUTC(SEN)
         }
-        val tidligDato = bruker {
+        val tidligDato = lagBruker(enhet) {
             ytelse = YtelseMapping.AAP_UNNTAK.name
             utlopsdato = toIsoUTC(TIDLIG)
         }
-        val utenDato = bruker { ytelse = YtelseMapping.AAP_UNNTAK.name }
-        skrivOgVent(senDato, tidligDato, utenDato)
+        val utenDato = lagBruker(enhet) { ytelse = YtelseMapping.AAP_UNNTAK.name }
+        skrivTilIndeksOgRefresh(senDato, tidligDato, utenDato)
         val filtervalg = getFiltervalgDefaults().copy(ytelseAapArena = listOf(YtelseAapArena.HAR_AAP_UNNTAK))
 
         assertThat(hentFnr(Sorteringsfelt.AAP_VURDERINGSFRIST, STIGENDE, filtervalg))
@@ -250,11 +243,11 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `dagpenger stans - lopende dagpenger regnes som langt frem i tid, uten dagpenger alltid sist`() {
-        val tidligStans = bruker { dagpenger = DagpengerForOpensearch(harDagpenger = true, datoStans = TIDLIG_DATO) }
-        val senStans = bruker { dagpenger = DagpengerForOpensearch(harDagpenger = true, datoStans = SEN_DATO) }
-        val lopende = bruker { dagpenger = DagpengerForOpensearch(harDagpenger = true) }
-        val utenDagpenger = bruker()
-        skrivOgVent(utenDagpenger, lopende, senStans, tidligStans)
+        val tidligStans = lagBruker(enhet) { dagpenger = DagpengerForOpensearch(harDagpenger = true, datoStans = TIDLIG_DATO) }
+        val senStans = lagBruker(enhet) { dagpenger = DagpengerForOpensearch(harDagpenger = true, datoStans = SEN_DATO) }
+        val lopende = lagBruker(enhet) { dagpenger = DagpengerForOpensearch(harDagpenger = true) }
+        val utenDagpenger = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(utenDagpenger, lopende, senStans, tidligStans)
 
         assertThat(hentFnr(Sorteringsfelt.DAGPENGER_STANS, STIGENDE))
             .containsExactly(tidligStans.fnr, senStans.fnr, lopende.fnr, utenDagpenger.fnr)
@@ -275,8 +268,8 @@ class OpensearchSorteringTest @Autowired constructor(
             "A" to barn(null, null, null),
             "B" to barn(null, null, "6", "19"),
             "C" to barn(null, "7", "7", "7", "7"),
-        ).map { (navn, barn) -> navn to bruker { barn_under_18_aar = barn } }.toMap()
-        skrivOgVent(*brukere.values.toTypedArray())
+        ).map { (navn, barn) -> navn to lagBruker(enhet) { barn_under_18_aar = barn } }.toMap()
+        skrivTilIndeksOgRefresh(brukere.values.toList())
         val filtervalg = getFiltervalgDefaults().copy(barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR))
 
         val resultat = hentFnr(Sorteringsfelt.BARN_UNDER_18_AR, STIGENDE, filtervalg)
@@ -286,8 +279,7 @@ class OpensearchSorteringTest @Autowired constructor(
 
     @Test
     fun `alle sorteringsfelt skal kunne brukes i begge rekkefolger`() {
-        val alleCaser = feltsorteringer() + datosorteringer() + datosorteringerMedTommeForst()
-        skrivOgVent(*alleCaser.map { bruker(oppsett = it.lavVerdi) }.toTypedArray())
+        skrivTilIndeksOgRefresh(lagBruker(enhet, oppsett = alleSorteringsfeltUtfylt))
 
         val feilendeSorteringsfelt = Sorteringsfelt.entries.flatMap { felt ->
             listOf(STIGENDE, SYNKENDE).mapNotNull { rekkefolge ->
@@ -299,31 +291,20 @@ class OpensearchSorteringTest @Autowired constructor(
     }
 
     private fun skrivLavHoyOgUten(case: Sorteringscase): Triple<Bruker, Bruker, Bruker> {
-        val lav = bruker(oppsett = case.lavVerdi)
-        val hoy = bruker(oppsett = case.hoyVerdi)
-        val uten = bruker()
-        skrivOgVent(uten, hoy, lav)
+        val lav = lagBruker(enhet, oppsett = case.lavVerdi)
+        val hoy = lagBruker(enhet, oppsett = case.hoyVerdi)
+        val uten = lagBruker(enhet)
+        skrivTilIndeksOgRefresh(uten, hoy, lav)
         return Triple(lav, hoy, uten)
     }
 
-    private fun bruker(aktoerId: String = randomAktorId().get(), oppsett: Bruker.() -> Unit = {}) = Bruker(
-        aktoer_id = aktoerId,
-        fnr = randomFnr().get(),
-        oppfolging = true,
-        enhet_id = enhet,
-    ).apply(oppsett)
-
-    private fun skrivOgVent(vararg brukere: Bruker) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, brukere.toList())
-        restHighLevelClient.indices().refresh(RefreshRequest(BRUKERINDEKS_ALIAS), RequestOptions.DEFAULT)
-    }
 
     private fun hentFnr(
         felt: Sorteringsfelt,
         rekkefolge: Sorteringsrekkefolge,
         filtervalg: Filtervalg = getFiltervalgDefaults()
     ): List<String?> =
-        opensearchService.hentBrukere(enhet, Optional.empty(), rekkefolge, felt, filtervalg, null, null)
+        opensearchService.hentTreffForFiltervalg(enhet, filtervalg, sorteringsfelt = felt, rekkefolge = rekkefolge)
             .brukere.map { it.fnr }
 
     class Sorteringscase(
@@ -390,129 +371,31 @@ class OpensearchSorteringTest @Autowired constructor(
 
         private fun barn(vararg diskresjonskoder: String?) = diskresjonskoder.map { BarnUnder18AarData(10, it) }
 
+        // Ett utvalg per felttype.
         @JvmStatic
         fun feltsorteringer() = listOf(
             case(Sorteringsfelt.ETTERNAVN, { etternavn = "A" }, { etternavn = "B" }),
-            case(Sorteringsfelt.OPPFOLGING_STARTET, { oppfolging_startdato = toIsoUTC(TIDLIG) }, { oppfolging_startdato = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.UTLOPSDATO, { utlopsdato = toIsoUTC(TIDLIG) }, { utlopsdato = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.VEILEDER_IDENT, { veileder_id = "A123456" }, { veileder_id = "B123456" }),
-            case(Sorteringsfelt.DAGPENGER_UTLOP_UKE, { dagputlopuke = 1 }, { dagputlopuke = 2 }),
-            case(Sorteringsfelt.DAGPENGER_PERM_UTLOP_UKE, { permutlopuke = 1 }, { permutlopuke = 2 }),
-            case(Sorteringsfelt.AAP_TYPE, { ytelse = YtelseMapping.AAP_MAXTID.name }, { ytelse = YtelseMapping.AAP_UNNTAK.name }),
             case(Sorteringsfelt.AAP_MAXTID_UKE, { aapmaxtiduke = 1 }, { aapmaxtiduke = 2 }),
-            case(Sorteringsfelt.AAP_UNNTAK_UKER_IGJEN, { aapunntakukerigjen = 1 }, { aapunntakukerigjen = 2 }),
-            case(
-                Sorteringsfelt.AAP_KELVIN_RETTIGHETSTYPE,
-                { aap_kelvin_rettighetstype = AapRettighetstype.BISTANDSBEHOV },
-                { aap_kelvin_rettighetstype = AapRettighetstype.STUDENT }),
-            case(
-                Sorteringsfelt.TILTAKSPENGER_RETTIGHET,
-                { tiltakspenger_rettighet = TiltakspengerRettighet.TILTAKSPENGER },
-                { tiltakspenger_rettighet = TiltakspengerRettighet.TILTAKSPENGER_OG_BARNETILLEGG }),
-            case(
-                Sorteringsfelt.DAGPENGER_RETTIGHETSTYPE,
-                { dagpenger = DagpengerForOpensearch(rettighetstype = DagpengerRettighetstype.DAGPENGER_ARBEIDSSOKER_ORDINAER) },
-                { dagpenger = DagpengerForOpensearch(rettighetstype = DagpengerRettighetstype.DAGPENGER_PERMITTERING_ORDINAER) }),
-            case(
-                Sorteringsfelt.DAGPENGER_ANTALL_RESTERENDE_DAGER,
-                { dagpenger = DagpengerForOpensearch(antallResterendeDager = 10) },
-                { dagpenger = DagpengerForOpensearch(antallResterendeDager = 20) }),
-            case(
-                Sorteringsfelt.UNGDSOMPROGRAM_RETTIGHET,
-                { ungdomsprogram = ungdomsprogram(harForlengetPeriode = false) },
-                { ungdomsprogram = ungdomsprogram(harForlengetPeriode = true) }),
-            case(
-                Sorteringsfelt.UFORETRYGD_UFOREGRAD,
-                { uforetrygd = UforetrygdForOpensearch(TIDLIG_DATO, 50) },
-                { uforetrygd = UforetrygdForOpensearch(TIDLIG_DATO, 100) }),
+            case(Sorteringsfelt.OPPFOLGING_STARTET, { oppfolging_startdato = toIsoUTC(TIDLIG) }, { oppfolging_startdato = toIsoUTC(SEN) }),
             case(
                 Sorteringsfelt.SYKMELDT_HAR_ARBEIDSGIVER,
                 { sykmeldt = sykmeldt(harArbeidsgiver = false) },
                 { sykmeldt = sykmeldt(harArbeidsgiver = true) }),
-            case(Sorteringsfelt.VENTER_PA_SVAR_FRA_NAV, { venterpasvarfranav = toIsoUTC(TIDLIG) }, { venterpasvarfranav = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.VENTER_PA_SVAR_FRA_BRUKER, { venterpasvarfrabruker = toIsoUTC(TIDLIG) }, { venterpasvarfrabruker = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.UTLOPTE_AKTIVITETER, { nyesteutlopteaktivitet = toIsoUTC(TIDLIG) }, { nyesteutlopteaktivitet = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.STARTDATO_FOR_AVTALT_AKTIVITET, { aktivitet_start = toIsoUTC(TIDLIG) }, { aktivitet_start = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.NESTE_STARTDATO_FOR_AVTALT_AKTIVITET, { neste_aktivitet_start = toIsoUTC(TIDLIG) }, { neste_aktivitet_start = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.FORRIGE_DATO_FOR_AVTALT_AKTIVITET, { forrige_aktivitet_start = toIsoUTC(TIDLIG) }, { forrige_aktivitet_start = toIsoUTC(SEN) }),
             case(
                 Sorteringsfelt.GJELDENDE_VEDTAK_14A_INNSATSGRUPPE,
                 { gjeldendeVedtak14a = vedtak14a(innsatsgruppe = Innsatsgruppe.SITUASJONSBESTEMT_INNSATS) },
                 { gjeldendeVedtak14a = vedtak14a(innsatsgruppe = Innsatsgruppe.STANDARD_INNSATS) }),
-            case(
-                Sorteringsfelt.GJELDENDE_VEDTAK_14A_HOVEDMAL,
-                { gjeldendeVedtak14a = vedtak14a(hovedmal = Hovedmal.BEHOLDE_ARBEID) },
-                { gjeldendeVedtak14a = vedtak14a(hovedmal = Hovedmal.SKAFFE_ARBEID) }),
-            case(
-                Sorteringsfelt.GJELDENDE_VEDTAK_14A_VEDTAKSDATO,
-                { gjeldendeVedtak14a = vedtak14a(fattetDato = TIDLIG) },
-                { gjeldendeVedtak14a = vedtak14a(fattetDato = SEN) }),
-            case(Sorteringsfelt.UTKAST_14A_STATUS, { utkast_14a_status = "A" }, { utkast_14a_status = "B" }),
-            case(Sorteringsfelt.UTKAST_14A_STATUS_ENDRET, { utkast_14a_status_endret = toIsoUTC(TIDLIG) }, { utkast_14a_status_endret = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.UTKAST_14A_ANSVARLIG_VEILEDER, { utkast_14a_ansvarlig_veileder = "A" }, { utkast_14a_ansvarlig_veileder = "B" }),
-            case(Sorteringsfelt.FODELAND, { foedelandFulltNavn = "Albania" }, { foedelandFulltNavn = "Belgia" }),
+            case(Sorteringsfelt.HUSKELAPP_KOMMENTAR, { huskelapp = huskelapp(kommentar = "A") }, { huskelapp = huskelapp(kommentar = "B") }),
             case(
                 Sorteringsfelt.STATSBORGERSKAP,
                 { hovedStatsborgerskap = Statsborgerskap("Albania", TIDLIG_DATO, null) },
                 { hovedStatsborgerskap = Statsborgerskap("Belgia", TIDLIG_DATO, null) }),
-            case(
-                Sorteringsfelt.STATSBORGERSKAP_GYLDIG_FRA,
-                { hovedStatsborgerskap = Statsborgerskap("Norge", TIDLIG_DATO, null) },
-                { hovedStatsborgerskap = Statsborgerskap("Norge", SEN_DATO, null) }),
-            case(Sorteringsfelt.TOLKEBEHOV_SIST_OPPDATERT, { tolkBehovSistOppdatert = TIDLIG_DATO }, { tolkBehovSistOppdatert = SEN_DATO }),
-            case(Sorteringsfelt.BOSTED_KOMMUNE, { kommunenummer = "0301" }, { kommunenummer = "1103" }),
-            case(Sorteringsfelt.BOSTED_BYDEL, { bydelsnummer = "030101" }, { bydelsnummer = "030102" }),
-            case(Sorteringsfelt.BOSTED_SIST_OPPDATERT, { bostedSistOppdatert = TIDLIG_DATO }, { bostedSistOppdatert = SEN_DATO }),
-            case(Sorteringsfelt.CV_SVARFRIST, { neste_svarfrist_stilling_fra_nav = TIDLIG_DATO }, { neste_svarfrist_stilling_fra_nav = SEN_DATO }),
-            case(
-                Sorteringsfelt.ENSLIGE_FORSORGERE_VEDTAKSPERIODETYPE,
-                { enslige_forsorgere_overgangsstonad = enslig(vedtaksperiodetype = "Forlengelse") },
-                { enslige_forsorgere_overgangsstonad = enslig(vedtaksperiodetype = "Hovedperiode") }),
-            case(
-                Sorteringsfelt.ENSLIGE_FORSORGERE_AKTIVITETSPLIKT,
-                { enslige_forsorgere_overgangsstonad = enslig(harAktivitetsplikt = false) },
-                { enslige_forsorgere_overgangsstonad = enslig(harAktivitetsplikt = true) }),
-            case(
-                Sorteringsfelt.UTDANNING_OG_SITUASJON_SIST_ENDRET,
-                { arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(TIDLIG_DATO, opplysninger = OpplysningerOmArbeidssoekerForOpensearch(opplysningerSistSendtInnDato = TIDLIG_DATO)) },
-                { arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(TIDLIG_DATO, opplysninger = OpplysningerOmArbeidssoekerForOpensearch(opplysningerSistSendtInnDato = SEN_DATO)) }),
-            case(Sorteringsfelt.HUSKELAPP, { huskelapp = huskelapp(frist = TIDLIG_DATO) }, { huskelapp = huskelapp(frist = SEN_DATO) }),
-            case(Sorteringsfelt.HUSKELAPP_FRIST, { huskelapp = huskelapp(frist = TIDLIG_DATO) }, { huskelapp = huskelapp(frist = SEN_DATO) }),
-            case(Sorteringsfelt.HUSKELAPP_KOMMENTAR, { huskelapp = huskelapp(kommentar = "A") }, { huskelapp = huskelapp(kommentar = "B") }),
-            case(Sorteringsfelt.FARGEKATEGORI, { fargekategori = "FARGEKATEGORI_A" }, { fargekategori = "FARGEKATEGORI_B" }),
-            case(
-                Sorteringsfelt.TILTAKSHENDELSE_DATO_OPPRETTET,
-                { tiltakshendelse = tiltakshendelse(opprettet = TIDLIG) },
-                { tiltakshendelse = tiltakshendelse(opprettet = SEN) }),
-            case(
-                Sorteringsfelt.TILTAKSHENDELSE_TEKST,
-                { tiltakshendelse = tiltakshendelse(tekst = "A") },
-                { tiltakshendelse = tiltakshendelse(tekst = "B") }),
         )
 
         @JvmStatic
         fun datosorteringer() = listOf(
             case(Sorteringsfelt.TILDELT_TIDSPUNKT, { tildelt_tidspunkt = TIDLIG.toLocalDateTime() }, { tildelt_tidspunkt = SEN.toLocalDateTime() }),
-            case(Sorteringsfelt.MOTER_MED_NAV_IDAG, { alle_aktiviteter_mote_startdato = toIsoUTC(TIDLIG) }, { alle_aktiviteter_mote_startdato = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.MOTESTATUS, { aktivitet_mote_startdato = toIsoUTC(TIDLIG) }, { aktivitet_mote_startdato = toIsoUTC(SEN) }),
-            case(Sorteringsfelt.AAP_KELVIN_TOM_VEDTAKSDATO, { aap_kelvin_tom_vedtaksdato = TIDLIG_DATO }, { aap_kelvin_tom_vedtaksdato = SEN_DATO }),
-            case(Sorteringsfelt.AAP_KELVIN_MAKSDATO, { aap_kelvin_maksdato = TIDLIG_DATO }, { aap_kelvin_maksdato = SEN_DATO }),
-            case(Sorteringsfelt.TILTAKSPENGER_VEDTAKSDATO_TOM, { tiltakspenger_vedtaksdato_tom = TIDLIG_DATO }, { tiltakspenger_vedtaksdato_tom = SEN_DATO }),
-            case(Sorteringsfelt.UNGDOMSPROGRAM_STARTDATO, { ungdomsprogram = ungdomsprogram(fraOgMed = TIDLIG_DATO) }, { ungdomsprogram = ungdomsprogram(fraOgMed = SEN_DATO) }),
-            case(Sorteringsfelt.UNGDOMSPROGRAM_SLUTTDATO, { ungdomsprogram = ungdomsprogram(tilOgMed = TIDLIG_DATO) }, { ungdomsprogram = ungdomsprogram(tilOgMed = SEN_DATO) }),
-            case(Sorteringsfelt.UNGDSOMPROGRAM_MAKSDATO, { ungdomsprogram = ungdomsprogram(maksdato = TIDLIG_DATO) }, { ungdomsprogram = ungdomsprogram(maksdato = SEN_DATO) }),
-            case(Sorteringsfelt.UFORETRYGD_VIRKNINGSDATO, { uforetrygd = UforetrygdForOpensearch(TIDLIG_DATO, 50) }, { uforetrygd = UforetrygdForOpensearch(SEN_DATO, 50) }),
             case(Sorteringsfelt.SYKMELDT_STARTDATO, { sykmeldt = sykmeldt(startdato = TIDLIG_DATO) }, { sykmeldt = sykmeldt(startdato = SEN_DATO) }),
-            case(Sorteringsfelt.SYKMELDT_SLUTTDATO, { sykmeldt = sykmeldt(sluttdato = TIDLIG_DATO) }, { sykmeldt = sykmeldt(sluttdato = SEN_DATO) }),
-            case(
-                Sorteringsfelt.ARBEIDSSOEKERREGISTERET_PERIODE_STARTDATO,
-                { arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(periodeStartDato = TIDLIG_DATO) },
-                { arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(periodeStartDato = SEN_DATO) }),
-            case(
-                Sorteringsfelt.ARBEIDSSOEKERREGISTERET_PERIODE_AVSLUTTETDATO,
-                { arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(TIDLIG_DATO, periodeAvsluttetDato = TIDLIG_DATO) },
-                { arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(TIDLIG_DATO, periodeAvsluttetDato = SEN_DATO) }),
-            case(Sorteringsfelt.HUSKELAPP_SIST_ENDRET, { huskelapp = huskelapp(endretDato = TIDLIG_DATO) }, { huskelapp = huskelapp(endretDato = SEN_DATO) }),
         )
 
         @JvmStatic
@@ -521,11 +404,63 @@ class OpensearchSorteringTest @Autowired constructor(
                 Sorteringsfelt.ENSLIGE_FORSORGERE_UTLOP_YTELSE,
                 { enslige_forsorgere_overgangsstonad = enslig(utlopsdato = TIDLIG_DATO) },
                 { enslige_forsorgere_overgangsstonad = enslig(utlopsdato = SEN_DATO) }),
-            case(
-                Sorteringsfelt.ENSLIGE_FORSORGERE_OM_BARNET,
-                { enslige_forsorgere_overgangsstonad = enslig(yngsteBarnsFodselsdato = TIDLIG_DATO) },
-                { enslige_forsorgere_overgangsstonad = enslig(yngsteBarnsFodselsdato = SEN_DATO) }),
         )
+
+        // Felt uten eksplisitt mapping far dynamisk mapping forst nar de har data, sa alle sorterbare felt fylles ut.
+        private val alleSorteringsfeltUtfylt: Bruker.() -> Unit = {
+            etternavn = "A"
+            oppfolging_startdato = toIsoUTC(TIDLIG)
+            utlopsdato = toIsoUTC(TIDLIG)
+            veileder_id = "A123456"
+            dagputlopuke = 1
+            permutlopuke = 1
+            ytelse = YtelseMapping.AAP_MAXTID.name
+            aapmaxtiduke = 1
+            aapunntakukerigjen = 1
+            aap_kelvin_rettighetstype = AapRettighetstype.BISTANDSBEHOV
+            aap_kelvin_tom_vedtaksdato = TIDLIG_DATO
+            aap_kelvin_maksdato = TIDLIG_DATO
+            tiltakspenger_rettighet = TiltakspengerRettighet.TILTAKSPENGER
+            tiltakspenger_vedtaksdato_tom = TIDLIG_DATO
+            dagpenger = DagpengerForOpensearch(
+                harDagpenger = true,
+                rettighetstype = DagpengerRettighetstype.DAGPENGER_ARBEIDSSOKER_ORDINAER,
+                datoStans = TIDLIG_DATO,
+                antallResterendeDager = 10
+            )
+            ungdomsprogram = ungdomsprogram()
+            uforetrygd = UforetrygdForOpensearch(TIDLIG_DATO, 50)
+            sykmeldt = sykmeldt()
+            venterpasvarfranav = toIsoUTC(TIDLIG)
+            venterpasvarfrabruker = toIsoUTC(TIDLIG)
+            nyesteutlopteaktivitet = toIsoUTC(TIDLIG)
+            aktivitet_start = toIsoUTC(TIDLIG)
+            neste_aktivitet_start = toIsoUTC(TIDLIG)
+            forrige_aktivitet_start = toIsoUTC(TIDLIG)
+            alle_aktiviteter_mote_startdato = toIsoUTC(TIDLIG)
+            aktivitet_mote_startdato = toIsoUTC(TIDLIG)
+            tildelt_tidspunkt = TIDLIG.toLocalDateTime()
+            gjeldendeVedtak14a = vedtak14a()
+            utkast_14a_status = "A"
+            utkast_14a_status_endret = toIsoUTC(TIDLIG)
+            utkast_14a_ansvarlig_veileder = "A"
+            foedelandFulltNavn = "Albania"
+            hovedStatsborgerskap = Statsborgerskap("Albania", TIDLIG_DATO, null)
+            tolkBehovSistOppdatert = TIDLIG_DATO
+            kommunenummer = "0301"
+            bydelsnummer = "030101"
+            bostedSistOppdatert = TIDLIG_DATO
+            neste_svarfrist_stilling_fra_nav = TIDLIG_DATO
+            enslige_forsorgere_overgangsstonad = enslig("Hovedperiode", true, TIDLIG_DATO, TIDLIG_DATO)
+            arbeidssoekerregisteret = ArbeidssoekerregisteretForOpensearch(
+                TIDLIG_DATO,
+                periodeAvsluttetDato = TIDLIG_DATO,
+                opplysninger = OpplysningerOmArbeidssoekerForOpensearch(opplysningerSistSendtInnDato = TIDLIG_DATO)
+            )
+            huskelapp = huskelapp(TIDLIG_DATO, "A", TIDLIG_DATO)
+            fargekategori = "FARGEKATEGORI_A"
+            tiltakshendelse = tiltakshendelse()
+        }
 
         @JvmStatic
         fun sorteringerSomKreverFilter(): List<Sorteringscase> {

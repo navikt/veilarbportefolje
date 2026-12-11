@@ -3,6 +3,7 @@ package no.nav.pto.veilarbportefolje.opensearch
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.JobbSituasjonBeskrivelse
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.inkludereSituasjonerFraBadeVeilarbregistreringOgArbeidssoekerregistrering
 import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
+import no.nav.pto.veilarbportefolje.auth.BrukerinnsynTilganger
 import no.nav.pto.veilarbportefolje.domene.YtelseMapping
 import no.nav.pto.veilarbportefolje.domene.filtervalg.*
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriVerdi
@@ -87,113 +88,75 @@ class OpensearchFilterQueryBuilder {
         private val log: Logger = LoggerFactory.getLogger(OpensearchFilterQueryBuilder::class.java)
     }
 
-    fun leggTilBarnFilter(
+    fun leggTilBarnUnder18AarFilter(
+        boolQuery: BoolQueryBuilder,
+        filtervalg: Filtervalg,
+        brukerinnsynTilganger: BrukerinnsynTilganger
+    ) {
+        val harTilgangKode6 = brukerinnsynTilganger.tilgangTilAdressebeskyttelseStrengtFortrolig()
+        val harTilgangKode7 = brukerinnsynTilganger.tilgangTilAdressebeskyttelseFortrolig()
+
+        when {
+            filtervalg.barnUnder18AarAlder.isNotEmpty() -> {
+                val (fraAlder, tilAlder) = filtervalg.barnUnder18AarAlder.first().split("-").map { it.toInt() }
+                leggTilBarnAlderFilter(boolQuery, harTilgangKode6, harTilgangKode7, fraAlder, tilAlder)
+            }
+
+            filtervalg.barnUnder18Aar.isNotEmpty() ->
+                leggTilBarnFilter(filtervalg, boolQuery, harTilgangKode6, harTilgangKode7)
+        }
+    }
+
+    private fun leggTilBarnFilter(
         filtervalg: Filtervalg,
         boolQuery: BoolQueryBuilder,
         harTilgangKode6: Boolean,
         harTilgangKode7: Boolean
     ) {
-        val tilgangTil6og7 = harTilgangKode6 && harTilgangKode7
-        val tilgangTilKun6 = harTilgangKode6 && !harTilgangKode7
-        val tilgangTil7 = !harTilgangKode6 && harTilgangKode7
-
-        filtervalg.barnUnder18Aar.forEach(
-            Consumer { harBarnUnder18Aar: BarnUnder18Aar? ->
-                when (harBarnUnder18Aar) {
-                    BarnUnder18Aar.HAR_BARN_UNDER_18_AAR -> {
-                        filterForBarnUnder18(boolQuery, tilgangTil6og7, tilgangTilKun6, tilgangTil7)
-                    }
-
-                    else -> throw IllegalStateException("Ingen barn under 18 aar funnet")
+        filtervalg.barnUnder18Aar.forEach { harBarnUnder18Aar: BarnUnder18Aar? ->
+            when (harBarnUnder18Aar) {
+                BarnUnder18Aar.HAR_BARN_UNDER_18_AAR -> {
+                    val barnUnder18aarQueryBuilder = QueryBuilders.boolQuery()
+                        .must(barnDiskresjonskodeQuery(harTilgangKode6, harTilgangKode7))
+                    boolQuery.must(
+                        QueryBuilders.nestedQuery(
+                            BARN_UNDER_18_AAR,
+                            barnUnder18aarQueryBuilder,
+                            ScoreMode.Avg
+                        )
+                    )
                 }
-            })
+
+                else -> throw IllegalStateException("Ingen barn under 18 aar funnet")
+            }
+        }
     }
 
-    fun leggTilBarnAlderFilter(
+    private fun leggTilBarnAlderFilter(
         boolQuery: BoolQueryBuilder,
         harTilgangKode6: Boolean,
         harTilgangKode7: Boolean,
         fraAlder: Int,
         tilAlder: Int
     ) {
-        val tilgangTil6og7 = harTilgangKode6 && harTilgangKode7
-        val tilgangTilKun6 = harTilgangKode6 && !harTilgangKode7
-        val tilgangTil7 = !harTilgangKode6 && harTilgangKode7
-
-        val barnUnder18aarQueryBuilder = BoolQueryBuilder()
-        if (tilgangTil6og7) {
-            barnUnder18aarQueryBuilder
-                .must(QueryBuilders.existsQuery(BARN_UNDER_18_AAR))
-                .must(
-                    QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder)
-                )
-        } else if (tilgangTilKun6) {
-            barnUnder18aarQueryBuilder
-                .must(
-                    QueryBuilders.boolQuery()
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "6"))
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "19"))
-                )
-                .must(
-                    QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder)
-                )
-        } else if (tilgangTil7) {
-            barnUnder18aarQueryBuilder
-                .must(
-                    QueryBuilders.boolQuery()
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                        .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "7"))
-                )
-                .must(
-                    QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder)
-                )
-        } else {
-            barnUnder18aarQueryBuilder
-                .must(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                .must(
-                    QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder)
-                )
-        }
-        val barnUnder18AarNested =
-            QueryBuilders.nestedQuery(BARN_UNDER_18_AAR, barnUnder18aarQueryBuilder, ScoreMode.Avg)
-        boolQuery.must(barnUnder18AarNested)
+        val barnUnder18aarQueryBuilder = QueryBuilders.boolQuery()
+            .must(barnDiskresjonskodeQuery(harTilgangKode6, harTilgangKode7))
+            .must(QueryBuilders.rangeQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_ALDER").gte(fraAlder).lte(tilAlder))
+        boolQuery.must(QueryBuilders.nestedQuery(BARN_UNDER_18_AAR, barnUnder18aarQueryBuilder, ScoreMode.Avg))
     }
 
-    private fun filterForBarnUnder18(
-        boolQuery: BoolQueryBuilder,
-        tilgangTil6og7: Boolean,
-        tilgangTilKun6: Boolean,
-        tilgangTil7: Boolean
-    ) {
-        val barnUnder18aarQueryBuilder = BoolQueryBuilder()
-        if (tilgangTil6og7) {
-            barnUnder18aarQueryBuilder.must(QueryBuilders.existsQuery(BARN_UNDER_18_AAR))
-        } else if (tilgangTilKun6) {
-            barnUnder18aarQueryBuilder.must(
-                QueryBuilders.boolQuery()
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "6"))
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "19"))
-            )
-        } else if (tilgangTil7) {
-            barnUnder18aarQueryBuilder.must(
-                QueryBuilders.boolQuery()
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "-1"))
-                    .should(QueryBuilders.matchQuery("$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE", "7"))
-            )
-        } else {
-            barnUnder18aarQueryBuilder.must(
-                QueryBuilders.matchQuery(
-                    "$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE",
-                    "-1"
-                )
-            )
+    private fun barnDiskresjonskodeQuery(harTilgangKode6: Boolean, harTilgangKode7: Boolean): QueryBuilder {
+        val diskresjonskodeFelt = "$BARN_UNDER_18_AAR.$BARN_UNDER_18_AAR_DISKRESJONSKODE"
+        val tillatteKoder = when {
+            harTilgangKode6 && harTilgangKode7 -> return QueryBuilders.existsQuery(BARN_UNDER_18_AAR)
+            harTilgangKode6 -> listOf("-1", "6", "19")
+            harTilgangKode7 -> listOf("-1", "7")
+            else -> return QueryBuilders.matchQuery(diskresjonskodeFelt, "-1")
         }
-        val barnUnder18Aar = QueryBuilders.nestedQuery(BARN_UNDER_18_AAR, barnUnder18aarQueryBuilder, ScoreMode.Avg)
-        boolQuery.must(barnUnder18Aar)
+        val query = QueryBuilders.boolQuery()
+        tillatteKoder.forEach { kode -> query.should(QueryBuilders.matchQuery(diskresjonskodeFelt, kode)) }
+        return query
     }
-
 
     fun leggTilManuelleFilter(
         queryBuilder: BoolQueryBuilder,
@@ -532,18 +495,10 @@ class OpensearchFilterQueryBuilder {
 
         if (filtervalg.harFoedelandFilter()) {
             val subQuery = QueryBuilders.boolQuery()
-            filtervalg.foedeland.forEach(
-                Consumer { foedeLand: String? ->
-                    queryBuilder.must(
-                        subQuery.should(
-                            QueryBuilders.matchQuery(
-                                FOEDELAND,
-                                foedeLand
-                            )
-                        )
-                    )
-                }
-            )
+            filtervalg.foedeland.forEach { foedeland ->
+                subQuery.should(QueryBuilders.matchQuery(FOEDELAND, foedeland))
+            }
+            queryBuilder.must(subQuery)
         }
         if (filtervalg.harLandgruppeFilter()) {
             val subQuery = QueryBuilders.boolQuery()
@@ -603,55 +558,16 @@ class OpensearchFilterQueryBuilder {
             queryBuilder.must(tolkebehovSubQuery)
         }
         if (filtervalg.harTolkbehovSpraakFilter()) {
-            var tolkbehovSelected = false
+            val tolkefelter = listOfNotNull(
+                TALESPRAAK_TOLK.takeIf { filtervalg.harTalespraaktolkFilter() },
+                TEGNSPRAAK_TOLK.takeIf { filtervalg.harTegnspraakFilter() }
+            ).ifEmpty { listOf(TALESPRAAK_TOLK, TEGNSPRAAK_TOLK) }
+
             val tolkBehovSubquery = QueryBuilders.boolQuery()
-
-            if (filtervalg.harTalespraaktolkFilter()) {
-                filtervalg.tolkBehovSpraak?.forEach(
-                    Consumer { tolkbehovSpraak: String? ->
-                        tolkBehovSubquery.should(
-                            QueryBuilders.matchQuery(
-                                TALESPRAAK_TOLK,
-                                tolkbehovSpraak
-                            )
-                        )
-                    }
-                )
-                tolkbehovSelected = true
-            }
-            if (filtervalg.harTegnspraakFilter()) {
-                filtervalg.tolkBehovSpraak?.forEach(Consumer { tolkbehovSpraak: String? ->
-                    tolkBehovSubquery.should(
-                        QueryBuilders.matchQuery(
-                            TEGNSPRAAK_TOLK,
-                            tolkbehovSpraak
-                        )
-                    )
+            tolkefelter.forEach { felt ->
+                filtervalg.tolkBehovSpraak.forEach { tolkbehovSpraak ->
+                    tolkBehovSubquery.should(QueryBuilders.matchQuery(felt, tolkbehovSpraak))
                 }
-                )
-                tolkbehovSelected = true
-            }
-
-            if (!tolkbehovSelected) {
-                filtervalg.tolkBehovSpraak?.forEach(
-                    Consumer { tolkbehovSpraak: String? ->
-                        tolkBehovSubquery.should(
-                            QueryBuilders.matchQuery(
-                                TALESPRAAK_TOLK,
-                                tolkbehovSpraak
-                            )
-                        )
-                    }
-                )
-                filtervalg.tolkBehovSpraak?.forEach(Consumer { tolkbehovSpraak: String? ->
-                    tolkBehovSubquery.should(
-                        QueryBuilders.matchQuery(
-                            TEGNSPRAAK_TOLK,
-                            tolkbehovSpraak
-                        )
-                    )
-                }
-                )
             }
             queryBuilder.must(tolkBehovSubquery)
         }
@@ -921,94 +837,46 @@ class OpensearchFilterQueryBuilder {
         filtrereVeilederOgEnhet: BoolQueryBuilder,
         veiledereMedTilgangTilEnhet: List<String?>
     ): SearchSourceBuilder {
+        fun keyedFilter(key: StatustallAggregationKey, query: QueryBuilder? = null): FiltersAggregator.KeyedFilter {
+            val filter = QueryBuilders.boolQuery().must(filtrereVeilederOgEnhet)
+            query?.let { filter.must(it) }
+            return FiltersAggregator.KeyedFilter(key.key, filter)
+        }
+
+        fun statusFilter(key: StatustallAggregationKey, brukerstatus: Brukerstatus) =
+            keyedFilter(key, leggTilFerdigFilter(brukerstatus, veiledereMedTilgangTilEnhet))
+
+        fun fargekategoriFilter(key: StatustallAggregationKey, fargekategori: FargekategoriVerdi) =
+            keyedFilter(key, QueryBuilders.matchQuery(FARGEKATEGORI, fargekategori.name))
+
         val filtre = arrayOf(
-            mustExistFilter(filtrereVeilederOgEnhet, StatustallAggregationKey.I_AVTALT_AKTIVITET.key, AKTIVITETER),
-            ikkeIavtaltAktivitet(filtrereVeilederOgEnhet),
-            mustBeTrueFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.NYE_BRUKERE_FOR_VEILEDER.key
+            statusFilter(StatustallAggregationKey.I_AVTALT_AKTIVITET, Brukerstatus.I_AVTALT_AKTIVITET),
+            statusFilter(StatustallAggregationKey.IKKE_I_AVTALT_AKTIVITET, Brukerstatus.IKKE_I_AVTALT_AKTIVITET),
+            statusFilter(StatustallAggregationKey.NYE_BRUKERE_FOR_VEILEDER, Brukerstatus.NYE_BRUKERE_FOR_VEILEDER),
+            keyedFilter(StatustallAggregationKey.TOTALT),
+            statusFilter(StatustallAggregationKey.TRENGER_OPPFOLGINGSVEDTAK, Brukerstatus.TRENGER_OPPFOLGINGSVEDTAK),
+            statusFilter(StatustallAggregationKey.VENTER_PA_SVAR_FRA_NAV, Brukerstatus.VENTER_PA_SVAR_FRA_NAV),
+            statusFilter(StatustallAggregationKey.VENTER_PA_SVAR_FRA_BRUKER, Brukerstatus.VENTER_PA_SVAR_FRA_BRUKER),
+            statusFilter(StatustallAggregationKey.UFORDELTE_BRUKERE, Brukerstatus.UFORDELTE_BRUKERE),
+            statusFilter(StatustallAggregationKey.UTLOPTE_AKTIVITETER, Brukerstatus.UTLOPTE_AKTIVITETER),
+            statusFilter(StatustallAggregationKey.MOTER_MED_NAV_I_DAG, Brukerstatus.MOTER_IDAG),
+            statusFilter(StatustallAggregationKey.UNDER_VURDERING, Brukerstatus.UNDER_VURDERING),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_A, FargekategoriVerdi.FARGEKATEGORI_A),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_B, FargekategoriVerdi.FARGEKATEGORI_B),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_C, FargekategoriVerdi.FARGEKATEGORI_C),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_D, FargekategoriVerdi.FARGEKATEGORI_D),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_E, FargekategoriVerdi.FARGEKATEGORI_E),
+            fargekategoriFilter(StatustallAggregationKey.FARGEKATEGORI_F, FargekategoriVerdi.FARGEKATEGORI_F),
+            keyedFilter(
+                StatustallAggregationKey.FARGEKATEGORI_INGEN_KATEGORI,
+                QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(FARGEKATEGORI))
             ),
-            totalt(filtrereVeilederOgEnhet),
-            mustNotExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.TRENGER_OPPFOLGINGSVEDTAK.key,
-                GJELDENDE_VEDTAK_14A
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.VENTER_PA_SVAR_FRA_NAV.key,
-                VENTER_PA_SVAR_FRA_NAV
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.VENTER_PA_SVAR_FRA_BRUKER.key,
-                VENTER_PA_SVAR_FRA_BRUKER
-            ),
-            ufordelteBrukere(filtrereVeilederOgEnhet, veiledereMedTilgangTilEnhet),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.UTLOPTE_AKTIVITETER.key,
-                NYESTE_UTLOPTE_AKTIVITET
-            ),
-            moterMedNavIdag(filtrereVeilederOgEnhet),
-            mustExistFilter(filtrereVeilederOgEnhet, StatustallAggregationKey.UNDER_VURDERING.key, UTKAST_14A_STATUS),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_A.key,
-                FargekategoriVerdi.FARGEKATEGORI_A.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_B.key,
-                FargekategoriVerdi.FARGEKATEGORI_B.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_C.key,
-                FargekategoriVerdi.FARGEKATEGORI_C.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_D.key,
-                FargekategoriVerdi.FARGEKATEGORI_D.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_E.key,
-                FargekategoriVerdi.FARGEKATEGORI_E.name
-            ),
-            mustMatchQuery(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_F.key,
-                FargekategoriVerdi.FARGEKATEGORI_F.name
-            ),
-            mustNotExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.FARGEKATEGORI_INGEN_KATEGORI.key,
-                FARGEKATEGORI
-            ),
-            mustExistFilter(filtrereVeilederOgEnhet, StatustallAggregationKey.MINE_HUSKELAPPER.key, HUSKELAPP),
-            mustExistFilter(filtrereVeilederOgEnhet, StatustallAggregationKey.TILTAKSHENDELSER.key, TILTAKSHENDELSE),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.UTGATTE_VARSEL.key,
-                "$HENDELSER.${Kategori.UTGATT_VARSEL.name}"
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.UDELTE_SAMTALEREFERAT.key,
-                "$HENDELSER.${Kategori.UDELT_SAMTALEREFERAT.name}"
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.KANDIDAT_FOR_UTMELDING.key,
-                "$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}"
-            ),
-            mustExistFilter(
-                filtrereVeilederOgEnhet,
-                StatustallAggregationKey.CV_KAN_DELES_STILLING_FRA_NAV.key,
-                "$HENDELSER.${Kategori.SAMTYKKE_TIL_CVDELING.name}"
-            )
+            statusFilter(StatustallAggregationKey.MINE_HUSKELAPPER, Brukerstatus.MINE_HUSKELAPPER),
+            statusFilter(StatustallAggregationKey.TILTAKSHENDELSER, Brukerstatus.TILTAKSHENDELSER),
+            statusFilter(StatustallAggregationKey.UTGATTE_VARSEL, Brukerstatus.UTGATTE_VARSEL),
+            statusFilter(StatustallAggregationKey.UDELTE_SAMTALEREFERAT, Brukerstatus.UDELT_SAMTALEREFERAT),
+            statusFilter(StatustallAggregationKey.KANDIDAT_FOR_UTMELDING, Brukerstatus.KANDIDAT_FOR_UTMELDING),
+            statusFilter(StatustallAggregationKey.CV_KAN_DELES_STILLING_FRA_NAV, Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV)
         )
 
         return SearchSourceBuilder()
@@ -1067,96 +935,4 @@ class OpensearchFilterQueryBuilder {
             .gte(DateUtils.toIsoUTC(localDate.atStartOfDay()))
             .lt(DateUtils.toIsoUTC(localDate.plusDays(1).atStartOfDay()))
     }
-
-    private fun moterMedNavIdag(filtrereVeilederOgEnhet: BoolQueryBuilder): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            StatustallAggregationKey.MOTER_MED_NAV_I_DAG.key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(byggMoteMedNavIdag())
-        )
-    }
-
-    private fun ufordelteBrukere(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        veiledereMedTilgangTilEnhet: List<String?>
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            StatustallAggregationKey.UFORDELTE_BRUKERE.key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(byggUfordeltBrukereQuery(veiledereMedTilgangTilEnhet))
-        )
-    }
-
-    private fun totalt(filtrereVeilederOgEnhet: BoolQueryBuilder): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            StatustallAggregationKey.TOTALT.key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-        )
-    }
-
-    private fun mustBeTrueFilter(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        key: String
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(QueryBuilders.termQuery(NY_FOR_VEILEDER, true))
-
-        )
-    }
-
-    private fun mustMatchQuery(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        key: String,
-        value: String
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(QueryBuilders.matchQuery(FARGEKATEGORI, value))
-        )
-    }
-
-    private fun ikkeIavtaltAktivitet(filtrereVeilederOgEnhet: BoolQueryBuilder): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            StatustallAggregationKey.IKKE_I_AVTALT_AKTIVITET.key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .mustNot(QueryBuilders.existsQuery(AKTIVITETER))
-
-        )
-    }
-
-    private fun mustExistFilter(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        key: String,
-        term: String
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .must(QueryBuilders.existsQuery(term))
-        )
-    }
-
-    private fun mustNotExistFilter(
-        filtrereVeilederOgEnhet: BoolQueryBuilder,
-        key: String,
-        term: String
-    ): FiltersAggregator.KeyedFilter {
-        return FiltersAggregator.KeyedFilter(
-            key,
-            QueryBuilders.boolQuery()
-                .must(filtrereVeilederOgEnhet)
-                .mustNot(QueryBuilders.existsQuery(term))
-        )
-    }
-
 }

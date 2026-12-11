@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static no.nav.pto.veilarbportefolje.domene.ManuellBrukerStatus.MANUELL;
-import static no.nav.pto.veilarbportefolje.util.OpensearchTestClient.pollOpensearchUntil;
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,7 +47,7 @@ class ManuellStatusServiceTest extends EndToEndTest {
         final OppfolgingData oppfolgingData = oppfolgingRepository.hentOppfolgingData(aktoerId).orElseThrow();
 
         assertThat(oppfolgingData.getManuell()).isTrue();
-        pollOpensearchUntil(() -> opensearchTestClient.hentBrukerFraOpensearch(aktoerId).getManuell_bruker().equals(MANUELL.name()));
+        assertThat(opensearchTestClient.hentBrukerFraOpensearch(aktoerId).getManuell_bruker()).isEqualTo(MANUELL.name());
     }
 
     @Test
@@ -62,6 +61,6 @@ class ManuellStatusServiceTest extends EndToEndTest {
         final OppfolgingData oppfolgingData = oppfolgingRepository.hentOppfolgingData(aktoerId).orElseThrow();
 
         assertThat(oppfolgingData.getManuell()).isFalse();
-        pollOpensearchUntil(() -> opensearchTestClient.hentBrukerFraOpensearch(aktoerId).getManuell_bruker() == null);
+        assertThat(opensearchTestClient.hentBrukerFraOpensearch(aktoerId).getManuell_bruker()).isNull();
     }
 }

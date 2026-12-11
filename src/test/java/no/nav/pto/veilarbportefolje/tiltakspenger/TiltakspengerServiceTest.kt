@@ -34,7 +34,6 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.*
 import java.util.List
-import java.util.concurrent.TimeUnit
 
 class TiltakspengerServiceTest(
     @Autowired private val jdbcTemplate: JdbcTemplate,
@@ -199,22 +198,19 @@ class TiltakspengerServiceTest(
             ytelseTiltakspenger = listOf(YtelseTiltakspenger.HAR_TILTAKSPENGER)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                "1123",
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            "1123",
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
 
-            assertThat(responseBrukere.antall).isEqualTo(1)
-            assertThat(responseBrukere.brukere.first().ytelser.tiltakspenger).isNotNull()
-        }
+        assertThat(responseBrukere.antall).isEqualTo(1)
+        assertThat(responseBrukere.brukere.first().ytelser.tiltakspenger).isNotNull()
     }
 
     private fun setInitialState(aktorId: AktorId) {

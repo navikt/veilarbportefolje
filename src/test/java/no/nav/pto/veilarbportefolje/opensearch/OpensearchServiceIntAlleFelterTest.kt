@@ -19,7 +19,6 @@ import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakshendelse
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakstype
 import no.nav.pto.veilarbportefolje.tiltakspenger.domene.TiltakspengerRettighet
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient.pollOpensearchUntil
 import no.nav.pto.veilarbportefolje.vedtakstotte.Hovedmal
 import no.nav.pto.veilarbportefolje.vedtakstotte.Innsatsgruppe
 import org.assertj.core.api.Assertions.assertThat
@@ -39,7 +38,6 @@ class OpensearchServiceSerderAlleFelterIntTest(
     fun `alle felter i PortefoljebrukerOpensearchModell skal indekseres og mappes korrekt tilbake til PortefoljebrukerOpensearchModell`() {
         // Given
         opensearchTestClient.createUserInOpensearch(portefoljebrukerOpensearchModell)
-        pollOpensearchUntil { opensearchTestClient.countDocuments() > 0 }
 
         // When
         val opensearchResponse =

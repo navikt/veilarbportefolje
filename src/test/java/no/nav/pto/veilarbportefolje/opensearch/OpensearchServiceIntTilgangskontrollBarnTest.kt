@@ -1,602 +1,144 @@
 package no.nav.pto.veilarbportefolje.opensearch
 
+import no.nav.poao_tilgang.client.Decision
 import no.nav.poao_tilgang.client.Decision.Deny
 import no.nav.poao_tilgang.client.Decision.Permit
 import no.nav.pto.veilarbportefolje.auth.PoaoTilgangWrapper
 import no.nav.pto.veilarbportefolje.domene.Sorteringsfelt
 import no.nav.pto.veilarbportefolje.domene.Sorteringsrekkefolge
 import no.nav.pto.veilarbportefolje.domene.filtervalg.BarnUnder18Aar
+import no.nav.pto.veilarbportefolje.domene.filtervalg.Filtervalg
 import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
-import no.nav.pto.veilarbportefolje.domene.frontendmodell.PortefoljebrukerFrontendModell
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
-import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
+import no.nav.pto.veilarbportefolje.opensearch.OpensearchServiceIntTilgangskontrollBarnTest.Testbruker.*
 import no.nav.pto.veilarbportefolje.persononinfo.barnUnder18Aar.BarnUnder18AarData
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomVeilederId
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.*
 
 class OpensearchServiceIntTilgangskontrollBarnTest @Autowired constructor(
     private val opensearchService: OpensearchService,
-    private val poaoTilgangWrapper: PoaoTilgangWrapper
+    private val poaoTilgangWrapper: PoaoTilgangWrapper,
 ) : EndToEndTest() {
-    private lateinit var TEST_ENHET: String
-    private lateinit var TEST_VEILEDER_0: String
 
-    @BeforeEach
-    fun setup() {
-        TEST_ENHET = randomNavKontor().value
-        TEST_VEILEDER_0 = randomVeilederId().value!!
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("barnefiltre")
+    fun `barnefilter skal kun treffe barn veileder har tilgang til`(case: Barncase) {
+        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode6()).thenReturn(tilgang(case.tilgang.kode6))
+        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(tilgang(case.tilgang.kode7))
 
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode6()).thenReturn(Deny("", ""))
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(Deny("", ""))
+        val enhet = randomNavKontor().value
+        val brukere = Testbruker.entries.associateWith { lagBruker(enhet) { barn_under_18_aar = it.barn } }
+        skrivTilIndeksOgRefresh(brukere.values.toList())
+
+        assertTreff(opensearchService.hentTreffForFiltervalg(enhet, case.filtervalg), case.forventet.map(brukere::getValue))
     }
 
     @Test
-    fun test_filtrering_barn_under_18() {
-        val bruker1 = opprettBruker(listOf(BarnUnder18AarData(8, null)))
+    fun `hentBrukere skal fjerne barn veileder ikke har tilgang til fra frontendmodellen`() {
+        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode6()).thenReturn(tilgang(false))
+        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(tilgang(true))
 
-        val bruker2 = opprettBruker(
-            listOf(BarnUnder18AarData(1, "6"), BarnUnder18AarData(12, "7")),
-            nyForVeileder = false
-        )
+        val enhet = randomNavKontor().value
+        val bruker = lagBruker(enhet) {
+            barn_under_18_aar = listOf(barn(8), barn(5, "6"), barn(4, "7"), barn(3, "19"))
+        }
+        skrivTilIndeksOgRefresh(listOf(bruker))
 
-        val bruker3 = opprettBruker(
-            listOf(BarnUnder18AarData(5, "7"), BarnUnder18AarData(11, null)),
-            nyForVeileder = false
-        )
-
-        val bruker4 = opprettBruker(emptyList(), nyForVeileder = false)
-
-        val bruker5 = opprettBruker(null, nyForVeileder = false)
-
-        val bruker6 = opprettBruker(
-            listOf(BarnUnder18AarData(5, "19"), BarnUnder18AarData(11, null)),
-            nyForVeileder = false
-        )
-
-        val liste = listOf(bruker1, bruker2, bruker3, bruker4, bruker5, bruker6)
-
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
-
-
-        val filterValg = getFiltervalgDefaults().copy(
-            barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
-        )
-
-        val response = opensearchService.hentBrukere(
-            TEST_ENHET,
+        val resultat = opensearchService.hentBrukere(
+            enhet,
             Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsrekkefolge.IKKE_SATT,
             Sorteringsfelt.IKKE_SATT,
-            filterValg,
+            harBarn,
             null,
             null
         )
 
-        assertThat(response.antall).isEqualTo(3)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().map { obj: PortefoljebrukerFrontendModell -> obj.fnr }.toList()
-                .containsAll(listOf(bruker1.fnr, bruker3.fnr, bruker6.fnr))
-        )
-        response.brukere.forEach { bruker ->
-            when (bruker.fnr) {
-                bruker1.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker3.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker6.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-            }
-        }
+        assertThat(resultat.brukere.single().barnUnder18AarData).containsExactlyInAnyOrder(barn(8), barn(4, "7"))
     }
 
-    @Test
-    fun test_filtrering_barn_under_18_ingen_tilganger() {
-        val bruker1BU = brukerMed1BarnUtenDiskresjonskode()
-        val bruker2B67 = brukerMed2Barn6og7()
-        val bruker3B67U = brukerMed3Barn67ogIngen()
-        val bruker2B7U = brukerMed2Barn7ogIngen()
-        val bruker2BU7 = brukerMed2BarnIngenog7()
-        val bruker2B7 = brukerMed2BarnMedKode7()
-        val bruker2B6 = brukerMed2BarnKode6()
-        val brukerTomListe = brukerMedTomBarnliste()
-        val brukerIngenListe = brukerUtenBarnliste()
-        val brukerMedKode19 = brukerMedBarnKode19()
+    private fun tilgang(harTilgang: Boolean): Decision = if (harTilgang) Permit else Deny("", "")
 
-        val liste = listOf(
-            bruker1BU,
-            bruker2B67,
-            bruker3B67U,
-            bruker2B7U,
-            bruker2BU7,
-            bruker2B7,
-            bruker2B6,
-            brukerTomListe,
-            brukerIngenListe,
-            brukerMedKode19
-        )
-
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
-
-        val filterValg = getFiltervalgDefaults().copy(
-            barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
-        )
-
-        val response = opensearchService.hentBrukere(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        assertThat(response.antall).isEqualTo(4)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().map { obj: PortefoljebrukerFrontendModell -> obj.fnr }.toList()
-                .containsAll(listOf(bruker1BU.fnr, bruker3B67U.fnr, bruker2B7U.fnr, bruker2BU7.fnr))
-        )
-
-        response.brukere.forEach { bruker ->
-            when (bruker.fnr) {
-                bruker1BU.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker3B67U.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker2B7U.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker2BU7.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-            }
-        }
+    enum class Tilgang(val kode6: Boolean, val kode7: Boolean) {
+        INGEN(false, false),
+        KODE_6(true, false),
+        KODE_7(false, true),
+        KODE_6_OG_7(true, true),
     }
 
-    @Test
-    fun test_filtrering_barn_under_18_tilgang_6() {
-        val bruker1BU = brukerMed1BarnUtenDiskresjonskode()
-        val bruker2B67 = brukerMed2Barn6og7()
-        val bruker3B67U = brukerMed3Barn67ogIngen()
-        val bruker2B7U = brukerMed2Barn7ogIngen()
-        val bruker2BU7 = brukerMed2BarnIngenog7()
-        val bruker2B7 = brukerMed2BarnMedKode7()
-        val bruker2B6 = brukerMed2BarnKode6()
-        val brukerTomListe = brukerMedTomBarnliste()
-        val brukerIngenListe = brukerUtenBarnliste()
-        val brukerMedKode19 = brukerMedBarnKode19()
-
-        val liste = listOf(
-            bruker1BU,
-            bruker2B67,
-            bruker3B67U,
-            bruker2B7U,
-            bruker2BU7,
-            bruker2B7,
-            bruker2B6,
-            brukerTomListe,
-            brukerIngenListe,
-            brukerMedKode19
-        )
-
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
-
-        val filterValg = getFiltervalgDefaults().copy(
-            barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
-        )
-
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode6()).thenReturn(Permit)
-
-        val response = opensearchService.hentBrukere(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        assertThat(response.antall).isEqualTo(7)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().map { obj: PortefoljebrukerFrontendModell -> obj.fnr }.toList()
-                .containsAll(
-                    listOf(
-                        bruker1BU.fnr,
-                        bruker2B67.fnr,
-                        bruker3B67U.fnr,
-                        bruker2B7U.fnr,
-                        bruker2BU7.fnr,
-                        bruker2B6.fnr,
-                        brukerMedKode19.fnr
-                    )
-                )
-        )
-        response.brukere.forEach { bruker ->
-            when (bruker.fnr) {
-                bruker1BU.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker2B67.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker3B67U.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker2B7U.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker2BU7.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker2B6.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker2B7.fnr, brukerTomListe.fnr, brukerIngenListe.fnr ->
-                    assertThat(bruker.barnUnder18AarData).isEqualTo(null)
-
-                brukerMedKode19.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-            }
-        }
+    enum class Testbruker(val barn: List<BarnUnder18AarData>?) {
+        BARN_UTEN_KODE(listOf(barn(8))),
+        SMABARN_UTEN_KODE(listOf(barn(2), barn(12))),
+        BARN_KODE_6_OG_7(listOf(barn(1, "6"), barn(12, "7"))),
+        BARN_KODE_7_6_OG_UTEN(listOf(barn(1, "7"), barn(12, "6"), barn(12))),
+        BARN_KODE_7_OG_UTEN(listOf(barn(5, "7"), barn(11))),
+        BARN_KUN_KODE_7(listOf(barn(5, "7"), barn(11, "7"))),
+        BARN_KUN_KODE_6(listOf(barn(5, "6"), barn(11, "6"))),
+        BARN_KODE_19(listOf(barn(5, "19"), barn(3, "19"))),
+        TOM_BARNLISTE(emptyList()),
+        UTEN_BARNLISTE(null),
     }
 
-    @Test
-    fun test_filtrering_barn_under_18_tilgang_7() {
-        val bruker1BU = brukerMed1BarnUtenDiskresjonskode()
-        val bruker2B67 = brukerMed2Barn6og7()
-        val bruker3B67U = brukerMed3Barn67ogIngen()
-        val bruker2B7U = brukerMed2Barn7ogIngen()
-        val bruker2BU7 = brukerMed2BarnIngenog7()
-        val bruker2B7 = brukerMed2BarnMedKode7()
-        val bruker2B6 = brukerMed2BarnKode6()
-        val brukerTomListe = brukerMedTomBarnliste()
-        val brukerIngenListe = brukerUtenBarnliste()
-        val brukerMedKode19 = brukerMedBarnKode19()
-
-        val liste = listOf(
-            bruker1BU,
-            bruker2B67,
-            bruker3B67U,
-            bruker2B7U,
-            bruker2BU7,
-            bruker2B7,
-            bruker2B6,
-            brukerTomListe,
-            brukerIngenListe,
-            brukerMedKode19
-        )
-
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
-
-        val filterValg = getFiltervalgDefaults().copy(
-            barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
-        )
-
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(Permit)
-
-        val response = opensearchService.hentBrukere(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        assertThat(response.antall).isEqualTo(6)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().map { obj: PortefoljebrukerFrontendModell -> obj.fnr }.toList()
-                .containsAll(
-                    listOf(
-                        bruker1BU.fnr,
-                        bruker2B67.fnr,
-                        bruker3B67U.fnr,
-                        bruker2B7U.fnr,
-                        bruker2BU7.fnr,
-                        bruker2B7.fnr
-                    )
-                )
-        )
-
-        response.brukere.forEach { bruker ->
-            when (bruker.fnr) {
-                bruker1BU.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker2B67.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker3B67U.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker2B7U.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker2BU7.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker2B6.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(null)
-                bruker2B7.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                brukerTomListe.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(null)
-                brukerIngenListe.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(null)
-            }
-        }
+    class Barncase(
+        val tilgang: Tilgang,
+        private val filternavn: String,
+        val filtervalg: Filtervalg,
+        vararg forventet: Testbruker,
+    ) {
+        val forventet = forventet.toList()
+        override fun toString() = "$filternavn med tilgang $tilgang"
     }
 
-    @Test
-    fun test_filtrering_barn_under_18_tilgang_6_7() {
-        val bruker1BU = brukerMed1BarnUtenDiskresjonskode()
-        val bruker2B67 = brukerMed2Barn6og7()
-        val bruker3B67U = brukerMed3Barn67ogIngen()
-        val bruker2B7U = brukerMed2Barn7ogIngen()
-        val bruker2BU7 = brukerMed2BarnIngenog7()
-        val bruker2B7 = brukerMed2BarnMedKode7()
-        val bruker2B6 = brukerMed2BarnKode6()
-        val brukerTomListe = brukerMedTomBarnliste()
-        val brukerIngenListe = brukerUtenBarnliste()
-        val brukerMedKode19 = brukerMedBarnKode19()
+    companion object {
+        private fun barn(alder: Int, diskresjonskode: String? = null) = BarnUnder18AarData(alder, diskresjonskode)
 
-        val liste = listOf(
-            bruker1BU,
-            bruker2B67,
-            bruker3B67U,
-            bruker2B7U,
-            bruker2BU7,
-            bruker2B7,
-            bruker2B6,
-            brukerTomListe,
-            brukerIngenListe,
-            brukerMedKode19
-        )
+        private val harBarn = getFiltervalgDefaults().copy(barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR))
+        private val barnMellom1Og5 = getFiltervalgDefaults().copy(barnUnder18AarAlder = listOf("1-5"))
 
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
-
-        val filterValg = getFiltervalgDefaults().copy(
-            barnUnder18Aar = listOf(BarnUnder18Aar.HAR_BARN_UNDER_18_AAR)
-        )
-
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode6()).thenReturn(Permit)
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(Permit)
-
-        val response = opensearchService.hentBrukere(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        assertThat(response.antall).isEqualTo(8)
-        org.junit.jupiter.api.Assertions.assertTrue(
-            response.brukere.stream().map { obj: PortefoljebrukerFrontendModell -> obj.fnr }.toList()
-                .containsAll(
-                    listOf(
-                        bruker1BU.fnr,
-                        bruker2B67.fnr,
-                        bruker3B67U.fnr,
-                        bruker2B7U.fnr,
-                        bruker2BU7.fnr,
-                        bruker2B6.fnr,
-                        bruker2B7.fnr
-                    )
-                )
-        )
-
-        response.brukere.forEach { bruker ->
-            when (bruker.fnr) {
-                bruker1BU.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(1)
-                bruker2B67.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker3B67U.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(3)
-                bruker2B7U.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker2BU7.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker2B6.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                bruker2B7.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-                brukerTomListe.fnr -> assertThat(bruker.barnUnder18AarData).isEqualTo(null)
-                brukerIngenListe.fnr -> assertThat(bruker.barnUnder18AarData).isEqualTo(null)
-                brukerMedKode19.fnr -> assertThat(bruker.barnUnder18AarData?.size).isEqualTo(2)
-            }
-        }
-    }
-
-    @Test
-    fun test_filtrering_barn_under_18_med_alder_filter_ikke_tilgang_6_eller_7() {
-        val bruker1 = opprettBruker(listOf(BarnUnder18AarData(8, null)))
-
-        val bruker2 = opprettBruker(
-            listOf(BarnUnder18AarData(2, null), BarnUnder18AarData(12, null)),
-            nyForVeileder = false
-        )
-
-        val bruker3 = opprettBruker(
-            listOf(BarnUnder18AarData(5, "7"), BarnUnder18AarData(11, null)),
-            nyForVeileder = false
-        )
-
-        val bruker4 = opprettBruker(
-            listOf(
-                BarnUnder18AarData(16, null),
-                BarnUnder18AarData(12, null),
-                BarnUnder18AarData(1, null),
-                BarnUnder18AarData(3, null)
+        @JvmStatic
+        fun barnefiltre() = listOf(
+            Barncase(
+                Tilgang.INGEN, "har barn", harBarn,
+                BARN_UTEN_KODE, SMABARN_UTEN_KODE, BARN_KODE_7_6_OG_UTEN, BARN_KODE_7_OG_UTEN
             ),
-            nyForVeileder = false
-        )
-
-        val bruker5 = opprettBruker(null, nyForVeileder = false)
-
-        val bruker6 = opprettBruker(
-            listOf(BarnUnder18AarData(16, "19"), BarnUnder18AarData(12, "19")),
-            nyForVeileder = false
-        )
-
-        val liste = listOf(bruker1, bruker2, bruker3, bruker4, bruker5, bruker6)
-
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode6()).thenReturn(Deny("", ""))
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(Deny("", ""))
-
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
-
-
-        val filterValg = getFiltervalgDefaults().copy(
-            barnUnder18AarAlder = listOf("1-5")
-        )
-
-        val response = opensearchService.hentBrukere(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        assertThat(response.antall).isEqualTo(2)
-        assertThat(response.brukere.map { it.fnr }).containsExactlyInAnyOrder(bruker2.fnr, bruker4.fnr)
-    }
-
-    @Test
-    fun test_filtrering_barn_under_18_med_alder_filter_har_tilgang_7() {
-        val bruker1 = opprettBruker(listOf(BarnUnder18AarData(8, null)))
-
-        val bruker2 = opprettBruker(
-            listOf(BarnUnder18AarData(2, null), BarnUnder18AarData(12, null)),
-            nyForVeileder = false
-        )
-
-        val bruker3 = opprettBruker(
-            listOf(BarnUnder18AarData(5, "7"), BarnUnder18AarData(2, "7"), BarnUnder18AarData(11, null)),
-            nyForVeileder = false
-        )
-
-        val bruker4 = opprettBruker(
-            listOf(
-                BarnUnder18AarData(16, null),
-                BarnUnder18AarData(12, null),
-                BarnUnder18AarData(1, "7"),
-                BarnUnder18AarData(1, null),
-                BarnUnder18AarData(3, null)
+            Barncase(
+                Tilgang.KODE_6, "har barn", harBarn,
+                BARN_UTEN_KODE, SMABARN_UTEN_KODE, BARN_KODE_6_OG_7, BARN_KODE_7_6_OG_UTEN, BARN_KODE_7_OG_UTEN,
+                BARN_KUN_KODE_6, BARN_KODE_19
             ),
-            nyForVeileder = false
-        )
-
-        val bruker5 = opprettBruker(null, nyForVeileder = false)
-
-        val bruker6 = opprettBruker(
-            listOf(BarnUnder18AarData(16, "19"), BarnUnder18AarData(12, "19")),
-            nyForVeileder = false
-        )
-
-        val liste = listOf(bruker1, bruker2, bruker3, bruker4, bruker5, bruker6)
-
-        `when`(poaoTilgangWrapper.harVeilederTilgangTilKode7()).thenReturn(Permit)
-
-        skrivBrukereTilTestindeks(liste)
-
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == liste.size }
-
-
-        val filterValg = getFiltervalgDefaults().copy(
-            barnUnder18AarAlder = listOf("1-5")
-        )
-
-        val response = opensearchService.hentBrukere(
-            TEST_ENHET,
-            Optional.empty(),
-            Sorteringsrekkefolge.STIGENDE,
-            Sorteringsfelt.IKKE_SATT,
-            filterValg,
-            null,
-            null
-        )
-
-        assertThat(response.antall).isEqualTo(3)
-        assertThat(response.brukere.map { it.fnr }).containsExactlyInAnyOrder(bruker2.fnr, bruker3.fnr, bruker4.fnr)
-    }
-
-    private fun skrivBrukereTilTestindeks(brukere: List<PortefoljebrukerOpensearchModell>) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, listOf(*brukere.toTypedArray()))
-    }
-
-
-    fun brukerMed1BarnUtenDiskresjonskode(): PortefoljebrukerOpensearchModell {
-        return PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = randomVeilederId().toString(),
-            enhet_id = TEST_ENHET,
-            barn_under_18_aar = listOf(BarnUnder18AarData(8, null)),
-        )
-    }
-
-    fun brukerMed2Barn6og7(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(
-            listOf(BarnUnder18AarData(1, "6"), BarnUnder18AarData(12, "7")),
-            nyForVeileder = false
-        )
-    }
-
-    fun brukerMed3Barn67ogIngen(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(
-            listOf(
-                BarnUnder18AarData(1, "7"),
-                BarnUnder18AarData(12, "6"),
-                BarnUnder18AarData(12, null)
+            Barncase(
+                Tilgang.KODE_7, "har barn", harBarn,
+                BARN_UTEN_KODE, SMABARN_UTEN_KODE, BARN_KODE_6_OG_7, BARN_KODE_7_6_OG_UTEN, BARN_KODE_7_OG_UTEN,
+                BARN_KUN_KODE_7
             ),
-            nyForVeileder = false
-        )
-    }
-
-    fun brukerMed2Barn7ogIngen(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(
-            listOf(BarnUnder18AarData(5, "7"), BarnUnder18AarData(11, null)),
-            nyForVeileder = false
-        )
-    }
-
-    fun brukerMed2BarnIngenog7(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(
-            listOf(BarnUnder18AarData(5, null), BarnUnder18AarData(11, "7")),
-            nyForVeileder = false
-        )
-    }
-
-    fun brukerMed2BarnMedKode7(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(
-            listOf(BarnUnder18AarData(5, "7"), BarnUnder18AarData(11, "7")),
-            nyForVeileder = false
-        )
-    }
-
-    fun brukerMed2BarnKode6(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(
-            listOf(BarnUnder18AarData(5, "6"), BarnUnder18AarData(11, "6")),
-            nyForVeileder = false
-        )
-    }
-
-    fun brukerMedBarnKode19(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(
-            listOf(BarnUnder18AarData(5, "19"), BarnUnder18AarData(3, "19")),
-            nyForVeileder = false
-        )
-    }
-
-    fun brukerMedTomBarnliste(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(emptyList(), nyForVeileder = false)
-    }
-
-    fun brukerUtenBarnliste(): PortefoljebrukerOpensearchModell {
-        return opprettBruker(null, nyForVeileder = false)
-    }
-
-    fun opprettBruker(
-        barn: List<BarnUnder18AarData>? = null,
-        nyForVeileder: Boolean = false
-    ): PortefoljebrukerOpensearchModell {
-        return PortefoljebrukerOpensearchModell(
-            fnr = randomFnr().toString(),
-            aktoer_id = randomAktorId().toString(),
-            oppfolging = true,
-            veileder_id = TEST_VEILEDER_0,
-            enhet_id = TEST_ENHET,
-            ny_for_veileder = nyForVeileder,
-            barn_under_18_aar = barn,
+            Barncase(
+                Tilgang.KODE_6_OG_7, "har barn", harBarn,
+                BARN_UTEN_KODE, SMABARN_UTEN_KODE, BARN_KODE_6_OG_7, BARN_KODE_7_6_OG_UTEN, BARN_KODE_7_OG_UTEN,
+                BARN_KUN_KODE_7, BARN_KUN_KODE_6, BARN_KODE_19
+            ),
+            Barncase(
+                Tilgang.INGEN, "barn 1-5 aar", barnMellom1Og5,
+                SMABARN_UTEN_KODE
+            ),
+            Barncase(
+                Tilgang.KODE_6, "barn 1-5 aar", barnMellom1Og5,
+                SMABARN_UTEN_KODE, BARN_KODE_6_OG_7, BARN_KUN_KODE_6, BARN_KODE_19
+            ),
+            Barncase(
+                Tilgang.KODE_7, "barn 1-5 aar", barnMellom1Og5,
+                SMABARN_UTEN_KODE, BARN_KODE_7_6_OG_UTEN, BARN_KODE_7_OG_UTEN, BARN_KUN_KODE_7
+            ),
+            Barncase(
+                Tilgang.KODE_6_OG_7, "barn 1-5 aar", barnMellom1Og5,
+                SMABARN_UTEN_KODE, BARN_KODE_6_OG_7, BARN_KODE_7_6_OG_UTEN, BARN_KODE_7_OG_UTEN, BARN_KUN_KODE_7,
+                BARN_KUN_KODE_6, BARN_KODE_19
+            ),
         )
     }
 }

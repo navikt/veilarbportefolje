@@ -13,7 +13,6 @@ import no.nav.pto.veilarbportefolje.domene.getFiltervalgDefaults
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchService
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient.pollOpensearchUntil
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
@@ -65,7 +64,7 @@ class HendelseIntegrationTest(
         opensearchIndexer.indekser(brukerAktorId)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraResponsUtgåttVarsel = hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         val brukerFraResponsUdeltSamtalereferat =
             hentHendelseBruker(Brukerstatus.UDELT_SAMTALEREFERAT, brukerOppfolgingsEnhet)
@@ -103,7 +102,7 @@ class HendelseIntegrationTest(
         opensearchIndexer.indekser(brukerAktorId)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons: PortefoljebrukerFrontendModell = hentHendelseBruker(null, brukerOppfolgingsEnhet)
         assertThat(brukerFraRespons).isNotNull
         assertThat(brukerFraRespons.hendelse).isNull()
@@ -149,7 +148,7 @@ class HendelseIntegrationTest(
         hendelseService.behandleKafkaRecord(hendelseConsumerRecordUdeltSamtalereferat)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraResponsUtgåttVarsel = hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         val brukerFraResponsUdeltSamtalereferat =
             hentHendelseBruker(Brukerstatus.UDELT_SAMTALEREFERAT, brukerOppfolgingsEnhet)
@@ -208,7 +207,7 @@ class HendelseIntegrationTest(
         hendelseService.behandleKafkaRecord(oppdatertHendelseConsumerRecord)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons = hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         assertThat(brukerFraRespons).isNotNull
         assertThat(brukerFraRespons.hendelse).isNotNull
@@ -260,7 +259,7 @@ class HendelseIntegrationTest(
         val forventaHendelse = toHendelse(oppdaterMeldingV2, hendelseId)
         assertThat(hendelseRepository.get(UUID.fromString(hendelseId))).isEqualTo(forventaHendelse)
 
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons = hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         assertThat(brukerFraRespons.hendelse).isNotNull
         assertThat(brukerFraRespons.hendelse!!.beskrivelse).isEqualTo(forventaHendelse.hendelse.beskrivelse)
@@ -310,7 +309,7 @@ class HendelseIntegrationTest(
         hendelseService.behandleKafkaRecord(oppdatertHendelseConsumerRecord)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukereMedUtgåttVarsel = opensearchService.hentBrukere(
             brukerOppfolgingsEnhet.value,
             Optional.empty(),
@@ -363,7 +362,7 @@ class HendelseIntegrationTest(
         hendelseService.behandleKafkaRecord(eldreHendelseConsumerRecord)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons = hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         assertThat(brukerFraRespons).isNotNull
         assertThat(brukerFraRespons.hendelse).isNotNull
@@ -412,7 +411,7 @@ class HendelseIntegrationTest(
         hendelseService.behandleKafkaRecord(eldreHendelseConsumerRecordStopp)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons: PortefoljebrukerFrontendModell =
             hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         assertThat(brukerFraRespons).isNotNull
@@ -459,7 +458,7 @@ class HendelseIntegrationTest(
         hendelseService.behandleKafkaRecord(eldreHendelseConsumerRecord)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons: PortefoljebrukerFrontendModell =
             hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         assertThat(brukerFraRespons).isNotNull
@@ -525,7 +524,7 @@ class HendelseIntegrationTest(
         hendelseService.behandleKafkaRecord(eldsteUtgattVarselHendelseConsumerRecord)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons = hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
 
         assertThat(brukerFraRespons).isNotNull
@@ -565,7 +564,7 @@ class HendelseIntegrationTest(
         opensearchIndexer.indekser(brukerAktorId)
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons = hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         assertThat(brukerFraRespons.hendelse).isNotNull
         assertThat(brukerFraRespons.hendelse!!.beskrivelse).isEqualTo(hendelsePaaHistoriskFnr.hendelse.beskrivelse)
@@ -593,7 +592,7 @@ class HendelseIntegrationTest(
         )
 
         // Then
-        pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        opensearchTestClient.refreshIndex()
         val brukerFraRespons = hentHendelseBruker(Brukerstatus.UTGATTE_VARSEL, brukerOppfolgingsEnhet)
         assertThat(brukerFraRespons.hendelse).isNotNull
         assertThat(brukerFraRespons.hendelse!!.beskrivelse).isEqualTo(hendelseRecordValue.hendelse.beskrivelse)
