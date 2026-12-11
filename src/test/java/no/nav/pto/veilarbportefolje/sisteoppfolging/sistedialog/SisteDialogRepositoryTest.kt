@@ -44,7 +44,7 @@ class SisteDialogRepositoryTest(
 
         val rows = jdbcTemplate.queryForList(
             """
-                SELECT ${DIALOG_ID}, ${AKTOR_ID}, ${TIDSPUNKT}, ${HENDELSES_TYPE}, ${KAFKA_KEY}, ${KAFKA_OFFSET}, ${KAFKA_PARTITION}
+                SELECT ${DIALOG_ID},${AKTOR_ID},${TIDSPUNKT},${HENDELSES_TYPE},${KAFKA_KEY},${KAFKA_OFFSET},${KAFKA_PARTITION}
                 FROM ${TABLE_NAME}
                 WHERE ${AKTOR_ID} = ?
             """.trimIndent(),

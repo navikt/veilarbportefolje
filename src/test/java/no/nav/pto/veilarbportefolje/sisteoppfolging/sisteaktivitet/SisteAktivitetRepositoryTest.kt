@@ -2,6 +2,7 @@ package no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet
 
 import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest
+import no.nav.pto.veilarbportefolje.database.PostgresTable.SISTE_OPPFOLGING_HENDELSE_AKTIVITET.*
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -17,7 +18,7 @@ class SisteAktivitetRepositoryTest(
 ) {
     @BeforeEach
     fun reset() {
-        jdbcTemplate.update("TRUNCATE TABLE siste_oppfolging_hendelse_aktivitet")
+        jdbcTemplate.update("TRUNCATE TABLE ${TABLE_NAME}")
     }
 
     @Test
@@ -45,9 +46,9 @@ class SisteAktivitetRepositoryTest(
 
         val rows = jdbcTemplate.queryForList(
             """
-                SELECT aktivitet_id, aktor_id, tidspunkt, hendelses_type, kafka_key, kafka_offset, kafka_partition
-                FROM siste_oppfolging_hendelse_aktivitet
-                WHERE aktor_id = ?
+                SELECT ${AKTIVITET_ID},${AKTOR_ID},${TIDSPUNKT},${HENDELSES_TYPE},${KAFKA_KEY},${KAFKA_OFFSET},${KAFKA_PARTITION}
+                FROM ${TABLE_NAME}
+                WHERE ${AKTOR_ID} = ?
             """.trimIndent(),
             aktorId,
         )
@@ -106,7 +107,7 @@ class SisteAktivitetRepositoryTest(
 
     private fun antallRader(aktorId: String): Int =
         jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM siste_oppfolging_hendelse_aktivitet WHERE aktor_id = ?",
+            "SELECT COUNT(*) FROM ${TABLE_NAME} WHERE ${AKTOR_ID} = ?",
             Int::class.java,
             aktorId,
         )!!

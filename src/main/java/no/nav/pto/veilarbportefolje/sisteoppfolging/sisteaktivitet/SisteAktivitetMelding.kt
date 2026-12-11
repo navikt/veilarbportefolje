@@ -1,12 +1,12 @@
 package no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet
 
 class SisteAktivitetMeldingDTO (
-    val sisteSamtalereferat: AKtivitetHendelseDTO?,
-    val sisteGjennomforteMote: AKtivitetHendelseDTO?,
-    val nestePlanlagteMote: AKtivitetHendelseDTO?,
+    val sisteSamtalereferat: AktivitetReferenseDTO?,
+    val sisteGjennomforteMote: AktivitetReferenseDTO?,
+    val nestePlanlagteMote: AktivitetReferenseDTO?,
 )
 
-class AKtivitetHendelseDTO (
+class AktivitetReferenseDTO (
     val tidspunkt: String,
     val id: String,
 )
