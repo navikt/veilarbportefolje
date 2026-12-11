@@ -8,7 +8,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -137,6 +140,42 @@ public class BarnUnder18AarRepository {
             log.error("Can't get info about barn under 18 " + e, e);
             return null;
         }
+    }
+
+    /**
+     * Henter alder og diskresjonskode for alle barn under 18 år knyttet til [fnrForeldre] i én bulk-spørring
+     * (`JOIN` mellom `foreldreansvar` og `bruker_data_barn`), i stedet for N+1-oppslag per forelder og barn.
+     */
+    public Map<Fnr, List<BarnUnder18AarData>> hentBarnUnder18AarForForeldre(List<Fnr> fnrForeldre) {
+        if (fnrForeldre == null || fnrForeldre.isEmpty()) {
+            return Map.of();
+        }
+        Map<Fnr, List<BarnUnder18AarData>> result = new HashMap<>(fnrForeldre.size());
+        fnrForeldre.forEach(fnr -> result.put(fnr, new ArrayList<>()));
+
+        String fnrParam = fnrForeldre.stream().map(Fnr::get).collect(Collectors.joining(",", "{", "}"));
+        try {
+            dbReadOnly.query(
+                    """
+                    SELECT f.foresatt_ident, b.barn_foedselsdato, b.barn_diskresjonkode
+                    FROM foreldreansvar f
+                    INNER JOIN bruker_data_barn b ON f.barn_ident = b.barn_ident
+                    WHERE f.foresatt_ident = ANY (?::varchar[])
+                    """,
+                    rs -> {
+                        Fnr foresattFnr = Fnr.of(rs.getString("foresatt_ident"));
+                        BarnUnder18AarData barnData = new BarnUnder18AarData(
+                                alderFraFodselsdato(toLocalDateOrNull(rs.getDate("barn_foedselsdato"))),
+                                rs.getString("barn_diskresjonkode")
+                        );
+                        result.get(foresattFnr).add(barnData);
+                    },
+                    fnrParam
+            );
+        } catch (Exception e) {
+            log.error("Can't fetch barn under 18 in bulk " + e, e);
+        }
+        return result;
     }
 }
 

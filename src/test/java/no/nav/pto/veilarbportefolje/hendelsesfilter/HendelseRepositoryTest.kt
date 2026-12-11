@@ -212,6 +212,26 @@ class HendelseRepositoryTest(
         assertThat(resultatAvHenting).isEqualTo(forventetHendelse)
     }
 
+    @Test
+    fun `skal hente eldste Hendelse per ident og kategori i bulk`() {
+        val person1 = randomNorskIdent()
+        val person2 = randomNorskIdent()
+        val naa = ZonedDateTime.now().truncatedTo(ChronoUnit.MICROS)
+        val kategori1 = Kategori.entries[0]
+        val kategori2 = Kategori.entries[1]
+
+        val eldsteP1K1 = genererRandomHendelse(personIdent = person1, hendelseDato = naa.minusDays(5), kategori = kategori1)
+        val nyesteP1K1 = genererRandomHendelse(personIdent = person1, hendelseDato = naa.minusDays(1), kategori = kategori1)
+        val eldsteP1K2 = genererRandomHendelse(personIdent = person1, hendelseDato = naa.minusDays(3), kategori = kategori2)
+        val eldsteP2K1 = genererRandomHendelse(personIdent = person2, hendelseDato = naa.minusDays(2), kategori = kategori1)
+
+        listOf(nyesteP1K1, eldsteP1K1, eldsteP1K2, eldsteP2K1).forEach { hendelseRepository.insert(it) }
+
+        val resultat = hendelseRepository.getEldstePerIdentOgKategori(listOf(person1, person2))
+
+        assertThat(resultat).containsExactlyInAnyOrder(eldsteP1K1, eldsteP1K2, eldsteP2K1)
+    }
+
     @ParameterizedTest
     @EnumSource(Kategori::class)
     fun `skal kaste IngenHendelseForPersonException ved henting av eldste når ingen hendelser eksisterer for person`(kategori: Kategori) {
