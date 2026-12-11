@@ -66,6 +66,37 @@ class HendelseRepository(
     }
 
     /**
+     * Henter eldste hendelse per `(person_ident, kategori)` for alle gitte [personIdenter] i én spørring.
+     *
+     * Bruker `DISTINCT ON (person_ident, kategori)` sortert på `hendelse_dato`
+     * for å unngå N+1-oppslag per person og kategori ved batch-indeksering.
+     */
+    fun getEldstePerIdentOgKategori(personIdenter: List<NorskIdent>): List<Hendelse> {
+        if (personIdenter.isEmpty()) return emptyList()
+
+        // language=postgresql
+        val sql = """
+            SELECT DISTINCT ON (${HENDELSE.PERSON_IDENT}, ${HENDELSE.KATEGORI})
+                   ${HENDELSE.ID},
+                   ${HENDELSE.PERSON_IDENT},
+                   ${HENDELSE.HENDELSE_NAVN},
+                   ${HENDELSE.HENDELSE_NAVN_ENUM},
+                   ${HENDELSE.HENDELSE_DATO},
+                   ${HENDELSE.HENDELSE_DATO_FRIST},
+                   ${HENDELSE.HENDELSE_LENKE},
+                   ${HENDELSE.HENDELSE_DETALJER},
+                   ${HENDELSE.KATEGORI},
+                   ${HENDELSE.AVSENDER}
+            FROM ${HENDELSE.TABLE_NAME}
+            WHERE ${HENDELSE.PERSON_IDENT} = ANY (?::varchar[])
+            ORDER BY ${HENDELSE.PERSON_IDENT}, ${HENDELSE.KATEGORI}, ${HENDELSE.HENDELSE_DATO}
+            """.trimIndent()
+
+        val personIdenterParam = personIdenter.joinToString(separator = ",", prefix = "{", postfix = "}") { it.get() }
+        return jdbcTemplate.query(sql, ::toHendelse, personIdenterParam)
+    }
+
+    /**
      * Lagre en hendelse:
      *
      * * dersom ingen hendelse med samme [Hendelse.id] eksisterer fra før lagres hendelsen

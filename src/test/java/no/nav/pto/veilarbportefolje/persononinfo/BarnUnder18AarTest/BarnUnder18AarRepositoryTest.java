@@ -212,6 +212,28 @@ public class BarnUnder18AarRepositoryTest {
         Assertions.assertEquals(barnFnrs.get(0), fnrBarn2);
     }
 
+    @Test
+    public void testHentBarnUnder18AarForForeldreBulk() {
+        Fnr forelderMedToBarn = randomFnr();
+        Fnr forelderUtenBarn = randomFnr();
+        Fnr barn1 = randomFnr();
+        Fnr barn2 = randomFnr();
+
+        pdlPersonRepository.upsertPerson(forelderMedToBarn, new PDLPerson().setKjonn(K).setFoedsel(LocalDate.now().minusYears(35)));
+        pdlPersonRepository.upsertPerson(forelderUtenBarn, new PDLPerson().setKjonn(M).setFoedsel(LocalDate.now().minusYears(30)));
+        barnUnder18AarRepository.lagreBarnData(barn1, LocalDate.now().minusYears(10), "6");
+        barnUnder18AarRepository.lagreBarnData(barn2, LocalDate.now().minusYears(4), null);
+        barnUnder18AarRepository.lagreForeldreansvar(forelderMedToBarn, barn1);
+        barnUnder18AarRepository.lagreForeldreansvar(forelderMedToBarn, barn2);
+
+        Map<Fnr, List<BarnUnder18AarData>> resultat = barnUnder18AarRepository
+                .hentBarnUnder18AarForForeldre(List.of(forelderMedToBarn, forelderUtenBarn));
+
+        Assertions.assertEquals(2, resultat.size());
+        Assertions.assertEquals(2, resultat.get(forelderMedToBarn).size());
+        Assertions.assertTrue(resultat.get(forelderUtenBarn).isEmpty());
+    }
+
     private PDLPersonBarn pdlBarn() {
         return new PDLPersonBarn()
                 .setErIlive(true)

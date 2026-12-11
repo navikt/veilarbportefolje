@@ -107,12 +107,14 @@ class PortefoljeindekseringService(
             indeksertTilNaa += resultat.vellykket.size
             prosessertTeller.increment(bolk.size.toDouble())
             val prosent = if (totaltAntall == 0) 100 else (indeksertTilNaa * 100) / totaltAntall
+            val tidBruktTilNaa = Duration.between(startTid, Instant.now()).toSeconds().coerceAtLeast(0).seconds
             val estimertTidIgjen = beregnEstimertTidIgjen(prosesseringStartTid, indeksertTilNaa, totaltAntall)
             logger.info(
-                "Porteføljeindeksering fremdrift: {}% ({}/{} personer indeksert, estimertTidIgjen={})",
+                "Porteføljeindeksering fremdrift: {}% ({}/{} personer indeksert, tidBrukt={}, estimertTidIgjen={})",
                 prosent,
                 indeksertTilNaa,
                 totaltAntall,
+                tidBruktTilNaa,
                 estimertTidIgjen,
             )
             statusRepository.markerFeilet(resultat.feiletDokument, IndekseringFeiltype.OPENSEARCH_DOKUMENT_FEILET)

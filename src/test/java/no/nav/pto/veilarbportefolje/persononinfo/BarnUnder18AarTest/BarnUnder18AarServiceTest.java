@@ -45,17 +45,11 @@ public class BarnUnder18AarServiceTest {
                 new BarnUnder18AarData(8, "6"),
                 new BarnUnder18AarData(2, null));
 
-        Mockito.when(barnUnder18AarRepository.hentForeldreansvarForPerson(foreldre.get(0)))
-                .thenReturn(barn.subList(0, 3));
-
-        Mockito.when(barnUnder18AarRepository.hentForeldreansvarForPerson(foreldre.get(1)))
-                .thenReturn(barn.subList(3, 5));
-
-        Mockito.when(barnUnder18AarRepository.hentInfoOmBarn(barn.get(0))).thenReturn(barnInfo.get(0));
-        Mockito.when(barnUnder18AarRepository.hentInfoOmBarn(barn.get(1))).thenReturn(barnInfo.get(1));
-        Mockito.when(barnUnder18AarRepository.hentInfoOmBarn(barn.get(2))).thenReturn(barnInfo.get(2));
-        Mockito.when(barnUnder18AarRepository.hentInfoOmBarn(barn.get(3))).thenReturn(barnInfo.get(3));
-        Mockito.when(barnUnder18AarRepository.hentInfoOmBarn(barn.get(4))).thenReturn(barnInfo.get(4));
+        Mockito.when(barnUnder18AarRepository.hentBarnUnder18AarForForeldre(foreldre))
+                .thenReturn(Map.of(
+                        foreldre.get(0), barnInfo.subList(0, 3),
+                        foreldre.get(1), barnInfo.subList(3, 5)
+                ));
 
         Map<Fnr, List<BarnUnder18AarData>> barnUnder18AarInfo = barnUnder18AarService.hentBarnUnder18Aar(foreldre);
 
