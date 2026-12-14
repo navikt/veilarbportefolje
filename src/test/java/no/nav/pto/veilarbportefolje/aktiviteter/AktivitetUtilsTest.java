@@ -1,12 +1,10 @@
 package no.nav.pto.veilarbportefolje.aktiviteter;
 
 import no.nav.pto.veilarbportefolje.aktiviteter.domene.AktivitetIkkeAktivStatuser;
-import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest;
 import no.nav.pto.veilarbportefolje.domene.Motedeltaker;
 import no.nav.pto.veilarbportefolje.domene.Moteplan;
 import no.nav.pto.veilarbportefolje.domene.MoteplanDTO;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.context.ContextConfiguration;
 
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -17,7 +15,6 @@ import static java.util.Arrays.asList;
 import static no.nav.pto.veilarbportefolje.aktiviteter.AktivitetUtils.finnNyesteUtlopteAktivAktivitet;
 import static org.assertj.core.api.Assertions.assertThat;
 
-@ContextConfiguration(classes = {ApplicationConfigTest.class})
 public class AktivitetUtilsTest {
 
     @Test
