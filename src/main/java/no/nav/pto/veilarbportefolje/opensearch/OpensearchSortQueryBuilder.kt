@@ -42,6 +42,7 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Oppfolging.UT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.AKTOER_ID
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.BARN_UNDER_18_AAR
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.BARN_UNDER_18_AAR_DISKRESJONSKODE
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.FNR
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.FOEDELAND_FULLT_NAVN
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Personalia.HOVED_STATSBORGERSKAP
@@ -127,7 +128,7 @@ class OpensearchSortQueryBuilder {
                 FieldSortBuilder(AKTIVITET_UTLOPSDATOER).order(order).sortMode(SortMode.MIN)
             )
 
-            Sorteringsfelt.FODSELSNUMMER -> builder.sort("$FNR.raw", order)
+            Sorteringsfelt.FODSELSNUMMER -> builder.sort(DatafeltKeys.raw(FNR), order)
             Sorteringsfelt.UTLOPTE_AKTIVITETER -> builder.sort(NYESTE_UTLOPTE_AKTIVITET, order)
             Sorteringsfelt.AAP_TYPE -> builder.sort(YTELSE, order)
             Sorteringsfelt.AAP_VURDERINGSFRIST -> sorterAapVurderingsfrist(builder, order, filtervalg)

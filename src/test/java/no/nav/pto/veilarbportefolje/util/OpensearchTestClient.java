@@ -9,6 +9,7 @@ import no.nav.pto.veilarbportefolje.opensearch.OpensearchCountService;
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.opensearch.action.admin.indices.refresh.RefreshRequest;
 import org.opensearch.action.get.GetResponse;
 import org.opensearch.action.index.IndexRequest;
 import org.opensearch.client.RequestOptions;
@@ -19,9 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Supplier;
 
-import static java.lang.System.currentTimeMillis;
 import static no.nav.common.json.JsonUtils.toJson;
 import static no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,6 +77,11 @@ public class OpensearchTestClient {
         return (int) opensearchCountService.getCount();
     }
 
+    @SneakyThrows
+    public void refreshIndex() {
+        restHighLevelClient.indices().refresh(new RefreshRequest(BRUKERINDEKS_ALIAS), RequestOptions.DEFAULT);
+    }
+
     public void createUserInOpensearch(AktorId aktoerId) throws JSONException {
         String document = new JSONObject()
                 .put("aktoer_id", aktoerId.toString())
@@ -120,20 +124,7 @@ public class OpensearchTestClient {
 
         assertThat(getResponse).isPresent();
         assertThat(getResponse.get()).isNotNull();
-    }
-
-    public static void pollOpensearchUntil(Supplier<Boolean> func) {
-        long t0 = currentTimeMillis();
-
-        while (!func.get()) {
-            if (timeout(t0)) {
-                throw new RuntimeException();
-            }
-        }
-    }
-
-    private static boolean timeout(long t0) {
-        return currentTimeMillis() - t0 > 12_000;
+        refreshIndex();
     }
 
 }

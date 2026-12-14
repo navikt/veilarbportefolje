@@ -1,7 +1,6 @@
 package no.nav.pto.veilarbportefolje.util;
 
 import io.getunleash.DefaultUnleash;
-import lombok.SneakyThrows;
 import no.nav.common.types.identer.AktorId;
 import no.nav.common.types.identer.Fnr;
 import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest;
@@ -22,7 +21,6 @@ import org.springframework.test.annotation.DirtiesContext;
 
 import java.time.ZonedDateTime;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 import static no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS;
 
@@ -72,6 +70,15 @@ public abstract class EndToEndTest {
         opensearchAdminService.slettIndex(BRUKERINDEKS_ALIAS);
     }
 
+    protected void skrivTilIndeksOgRefresh(List<PortefoljebrukerOpensearchModell> brukere) {
+        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, brukere);
+        opensearchTestClient.refreshIndex();
+    }
+
+    protected void skrivTilIndeksOgRefresh(PortefoljebrukerOpensearchModell... brukere) {
+        skrivTilIndeksOgRefresh(List.of(brukere));
+    }
+
     public void populateOpensearch(NavKontor enhetId, VeilederId veilederId, String... aktoerIder) {
         List<PortefoljebrukerOpensearchModell> brukere = new ArrayList<>();
         for (String aktoerId : aktoerIder) {
@@ -96,26 +103,5 @@ public abstract class EndToEndTest {
 
     public void slettOppfolgingsInformasjon(AktorId aktorId) {
         oppfolgingRepositoryV2.slettOppfolgingData(aktorId);
-    }
-
-    @SneakyThrows
-    public static void verifiserAsynkront(long timeout, TimeUnit unit, Runnable verifiser) {
-        long timeoutMillis = unit.toMillis(timeout);
-        boolean prosessert = false;
-        boolean timedOut = false;
-        long start = System.currentTimeMillis();
-        while (!prosessert) {
-            try {
-                Thread.sleep(10);
-                long current = System.currentTimeMillis();
-                timedOut = current - start > timeoutMillis;
-                verifiser.run();
-                prosessert = true;
-            } catch (Throwable a) {
-                if (timedOut) {
-                    throw a;
-                }
-            }
-        }
     }
 }

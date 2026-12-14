@@ -35,7 +35,6 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.*
 import java.util.List
-import java.util.concurrent.TimeUnit
 
 
 class AapServiceTest(
@@ -209,22 +208,19 @@ class AapServiceTest(
             ytelseAapKelvin = listOf(YtelseAapKelvin.HAR_AAP)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                "1123",
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            "1123",
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
 
-            assertThat(responseBrukere.antall).isEqualTo(1)
-            assertThat(responseBrukere.brukere.first().ytelser.aap).isNotNull()
-        }
+        assertThat(responseBrukere.antall).isEqualTo(1)
+        assertThat(responseBrukere.brukere.first().ytelser.aap).isNotNull()
     }
 
     @Test
@@ -258,21 +254,18 @@ class AapServiceTest(
             ytelseAapKelvin = listOf(YtelseAapKelvin.HAR_AAP)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                navKontor.toString(),
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            navKontor.toString(),
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
 
-            assertThat(responseBrukere.antall).isEqualTo(0)
-        }
+        assertThat(responseBrukere.antall).isEqualTo(0)
     }
 
     @Test
@@ -336,20 +329,17 @@ class AapServiceTest(
             ytelseAapKelvin = listOf(YtelseAapKelvin.HAR_AAP)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                "1123",
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
-            assertThat(responseBrukere.antall).isEqualTo(1)
-        }
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            "1123",
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
+        assertThat(responseBrukere.antall).isEqualTo(1)
 
     }
 

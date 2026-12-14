@@ -28,13 +28,11 @@ import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
-import java.util.concurrent.TimeUnit;
 
 import static java.util.Optional.empty;
 import static no.nav.pto.veilarbportefolje.domene.FiltervalgDefaultsKt.getFiltervalgDefaults;
 import static no.nav.pto.veilarbportefolje.domene.FiltervalgDefaultsKt.getFiltervalgSisteEndringForJavaTester;
 import static no.nav.pto.veilarbportefolje.sisteendring.SisteEndringsKategori.*;
-import static no.nav.pto.veilarbportefolje.util.OpensearchTestClient.pollOpensearchUntil;
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -144,33 +142,20 @@ public class SisteEndringIntegrationTest extends EndToEndTest {
         GetResponse getResponse = opensearchTestClient.fetchDocument(aktoerId);
         assertThat(getResponse.isExists()).isTrue();
 
-        pollOpensearchUntil(() -> {
-            final BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalg(FULLFORT_IJOBB),
-                    null,
-                    null);
-            return brukereMedAntall.getAntall() == 1;
-        });
-        verifiserAsynkront(2, TimeUnit.SECONDS, () -> {
+        assertAntallBrukere(getFiltervalg(FULLFORT_IJOBB), 1);
+        opensearchTestClient.refreshIndex();
+        var responseBrukere = opensearchService.hentBrukere(
+                testEnhet.getValue(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                getFiltervalg(FULLFORT_IJOBB),
+                null,
+                null);
 
-            var responseBrukere = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalg(FULLFORT_IJOBB),
-                    null,
-                    null);
-
-            assertThat(responseBrukere.getAntall()).isEqualTo(1);
-            assertThat(responseBrukere.getBrukere().get(0).getSisteEndringAvBruker().getTidspunkt())
-                    .isEqualTo(DateUtils.fromZonedDateTimeToLocalDateOrNull(zonedDateTime));
-
-        });
+        assertThat(responseBrukere.getAntall()).isEqualTo(1);
+        assertThat(responseBrukere.getBrukere().get(0).getSisteEndringAvBruker().getTidspunkt())
+                .isEqualTo(DateUtils.fromZonedDateTimeToLocalDateOrNull(zonedDateTime));
     }
 
 
@@ -178,18 +163,7 @@ public class SisteEndringIntegrationTest extends EndToEndTest {
     public void sisteendring_ulestfilter_skalIkkeKrasjeVedNull() {
         final AktorId aktoerId = randomAktorId();
         populateOpensearch(testEnhet, veilederId, aktoerId.toString());
-        pollOpensearchUntil(() -> {
-            final BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalgDefaults(),
-                    null,
-                    null);
-
-            return brukereMedAntall.getAntall() == 1;
-        });
+        assertAntallBrukere(getFiltervalgDefaults(), 1);
 
         var responseBrukere = opensearchService.hentBrukere(
                 testEnhet.getValue(),
@@ -213,18 +187,7 @@ public class SisteEndringIntegrationTest extends EndToEndTest {
         ZonedDateTime lestAvVeilederTid = ZonedDateTime.parse("2019-07-28T09:47:42.48+02:00");
 
         populateOpensearch(testEnhet, veilederId, aktoerId.toString());
-        pollOpensearchUntil(() -> {
-            final BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalgDefaults(),
-                    null,
-                    null);
-
-            return brukereMedAntall.getAntall() == 1;
-        });
+        assertAntallBrukere(getFiltervalgDefaults(), 1);
 
         send_aktvitet_melding(aktoerId, endretTid_NY_IJOBB,
                 KafkaAktivitetMelding.EndringsType.OPPRETTET,
@@ -235,31 +198,11 @@ public class SisteEndringIntegrationTest extends EndToEndTest {
                 KafkaAktivitetMelding.AktivitetStatus.FULLFORT,
                 KafkaAktivitetMelding.AktivitetTypeData.IJOBB);
 
-        pollOpensearchUntil(() -> {
-            final BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalg(NY_IJOBB),
-                    null,
-                    null);
-            return brukereMedAntall.getAntall() == 1;
-        });
+        assertAntallBrukere(getFiltervalg(NY_IJOBB), 1);
 
         send_sett_aktivitetsplan(aktoerId, lestAvVeilederTid);
 
-        pollOpensearchUntil(() -> {
-            final BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
-                    testEnhet.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    getFiltervalg(FULLFORT_IJOBB, true),
-                    null,
-                    null);
-            return brukereMedAntall.getAntall() == 0;
-        });
+        assertAntallBrukere(getFiltervalg(FULLFORT_IJOBB, true), 0);
 
         var responseBrukere1 = opensearchService.hentBrukere(
                 testEnhet.getValue(),
@@ -282,6 +225,19 @@ public class SisteEndringIntegrationTest extends EndToEndTest {
                 null);
 
         assertThat(responseBrukere2.getAntall()).isEqualTo(0);
+    }
+
+    private void assertAntallBrukere(Filtervalg filtervalg, int forventetAntall) {
+        opensearchTestClient.refreshIndex();
+        BrukereMedAntall brukereMedAntall = opensearchService.hentBrukere(
+                testEnhet.getValue(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                filtervalg,
+                null,
+                null);
+        assertThat(brukereMedAntall.getAntall()).isEqualTo(forventetAntall);
     }
 
     private void send_aktvitet_melding(AktorId aktoerId, ZonedDateTime endretDato, KafkaAktivitetMelding.EndringsType endringsType,

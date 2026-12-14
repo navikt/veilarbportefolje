@@ -358,7 +358,10 @@ API-et returnerer `domene/frontendmodell/PortefoljebrukerFrontendModell.kt`, som
 
 ## 6. Tester
 
-Her får vi lande litt hvordan vi ønsker å gjøre det framover.
+Test treff, antall og sortering direkte mot OpenSearch-modellen med
+`OpensearchService.hentUsensurerteBrukereFraIndeks` i OpenSearch-integrasjonstestene.
+Test transformasjon og sensurering av felter i frontendmapperens tester, eller via `hentBrukere`
+når testen skal dekke hele frontendflyten. Usensurerte treff skal ikke returneres fra API-et.
 
 ---
 
