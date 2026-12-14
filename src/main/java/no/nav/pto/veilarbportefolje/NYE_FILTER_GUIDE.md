@@ -358,10 +358,66 @@ API-et returnerer `domene/frontendmodell/PortefoljebrukerFrontendModell.kt`, som
 
 ## 6. Tester
 
-Test treff, antall og sortering direkte mot OpenSearch-modellen med
-`OpensearchService.hentUsensurerteBrukereFraIndeks` i OpenSearch-integrasjonstestene.
-Test transformasjon og sensurering av felter i frontendmapperens tester, eller via `hentBrukere`
-når testen skal dekke hele frontendflyten. Usensurerte treff skal ikke returneres fra API-et.
+Test hver regel på det laveste nivået der den kan testes. Kanttilfeller (null, eldre/nyere, like tidspunkt,
+tidsfrister) hører hjemme i raske enhetstester. Integrasjonstestene skal vise at delene henger sammen, ikke gjenta
+alle variantene. Mock kun det vi ikke eier (eksterne API-er), og bruk ekte Postgres og OpenSearch via Testcontainers.
+
+### Domenetester
+
+Hvert domene har typisk tester for kontrakter, repository og service i egen pakke, f.eks. `sykmeldt/`.
+
+#### Kontrakter
+
+- **Client** (`<Datakilde>ClientTest`): test deserialisering av responsen og oppførselen til endepunktet med WireMock:
+  forventet respons, tom respons/404 og feilrespons (5xx). Eksempel: `SykmeldtClientTest`, `DagpengerClientTest`.
+- **Kafka-deserialisering**: test at reelle payloads (JSON-filer i `src/test/resources`) deserialiseres til riktig
+  DTO, inkludert nye/gamle schemaversjoner og ugyldige meldinger. Rene enhetstester uten Spring. Eksempel:
+  `DataFormatTest`, `SisteOppfolgingsperiodeV3DtoDeserialiseringTest`.
+- **Controller** (våre endepunkter): test autentisering og tilgang (403 uten tilgang til Modia/enhet/bruker, og at
+  servicen ikke kalles), validering (400), responser (404/204) og ev. form på payload. Tilgangstester kan skrives som
+  rene enhetstester med ekte `AuthService` og mocket `PoaoTilgangWrapper`, med hjelperne `somVeileder` og
+  `assertStatus` i `auth/TilgangTestUtils.kt`. Eksempel: `VeilederControllerTilgangTest`,
+  `VeiledergrupperControllerTilgangTest`. Controllere kan ligge i domenemappe der det gir mening (f eks huskelapp),
+  eller i controller-mappa.
+
+#### Repository
+
+`<Datakilde>RepositoryTest` med `@SpringBootTest(classes = [ApplicationConfigTest::class])` mot ekte Postgres. Test
+upsert, henting, sletting på alle identer (`= ANY (?::varchar[])`) og null-håndtering. Én test per spørring eller
+tilfelle med logikk.
+
+#### Service / integrasjonstester
+
+`<Datakilde>ServiceTest` arver fra `EndToEndTest`, med klienter mocket i `ApplicationConfigTest`. Test flyten fra
+Kafka-melding eller API til Postgres og OpenSearch, for eksempel:
+
+- data lagres og skrives til OpenSearch (indeksering på domenefeltet, ikke alle felter)
+- melding ignoreres for bruker som ikke er under oppfølging
+- sletting (stopp-melding, avsluttet oppfølging, utløpt periode)
+- historiske identer: data på gammel ident flyttes eller slettes
+
+Forretningsregler som "eldre melding ignoreres" eller tidsfrister bør trekkes ut i rene funksjoner og testes som
+enhetstester. Behold et representativt scenario i integrasjons-testene.
+
+### OpenSearch
+
+- **Filtrering**: test at riktige brukere treffes og at antallet stemmer, direkte mot OpenSearch-modellen med
+  `OpensearchService.hentUsensurerteBrukereFraIndeks`. Ta med brukere som skal treffes og brukere som ikke skal det,
+  og kombinasjon med andre filtre der det er relevant. Bruk hjelperne i `opensearch/OpensearchTestUtils.kt`.
+- **Sortering**: tester rekkefølgen i begge retninger (stigende og synkende), og hvor brukere uten verdi (`null`)
+  havner. Testene er parameterisert i: `OpensearchSorteringTest`, men et utvalg for de generiske sorteringsfunksjonene
+  slik som dato.
+- **Postgres til OpenSearch** (`flettInn<X>`): "Flett-inn" tester som tester logikk ved indeksering av hele brukeren (
+  ikke kun enkelt-felt). Skriver og leser fra db og tester at data fra Postgres havner i riktig felt i
+  `PortefoljebrukerOpensearchModell`. Evt forretningslogikk testes her (f eks perioder som har utgått og som ikke skal
+  skrives til opensearch). Eksempel: `PostgresYtelserMapperTest`, `PostgresOpensearchMapperV2Test`.
+
+### Frontend
+
+**Mapping til frontendbruker**: sjekk korrekt mapping fra OpenSearch-modellen til frontendmodellen i
+`PortefoljebrukerFrontendModellMapperTest` (formatering, tekster, `null` når feltet mangler). Test sensurering av
+sensitive felter for brukere med adressebeskyttelse eller skjerming i `SensurerBrukerTest`. Usensurerte treff skal
+ikke returneres fra API-et.
 
 ---
 
@@ -414,4 +470,8 @@ når testen skal dekke hele frontendflyten. Usensurerte treff skal ikke returner
 
 **6. Tester**
 
-- [ ] Tester for service, repository og OpenSearch-filter
+- [ ] Kontrakter: client (WireMock), Kafka-deserialisering og ev. controller med tilgangstester
+- [ ] Repository
+- [ ] Service/integrasjon: lagring, ignorering, sletting og historiske identer
+- [ ] OpenSearch: filtrering, ev. sortering, og `flettInn<X>`
+- [ ] Frontend: mapping til frontendmodell og ev. sensurering
