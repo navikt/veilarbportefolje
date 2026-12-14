@@ -13,7 +13,6 @@ import no.nav.pto.veilarbportefolje.util.SingletonPostgresContainer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
@@ -24,6 +23,7 @@ import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr;
 import static no.nav.pto.veilarbportefolje.util.TestUtil.readFileAsJsonString;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 public class PDLPersonBarnTest {
     private final ObjectMapper mapper = new ObjectMapper();
@@ -33,8 +33,7 @@ public class PDLPersonBarnTest {
     private final JdbcTemplate db;
     private final PdlPersonRepository pdlPersonRepository;
 
-    @MockitoBean
-    private PdlPortefoljeClient mockedPdlPortefoljeClient;
+    private final PdlPortefoljeClient mockedPdlPortefoljeClient = mock(PdlPortefoljeClient.class);
 
     private PdlService pdlService;
 
