@@ -11,8 +11,8 @@ on:
       - '.nais/alerts/**'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'push' && 'deploy-application' || format('portefolje-pr-run-{0}', github.run_id) }}
+  queue: max
 
 env:
   IMAGE_TAG: ${{ github.sha }}
@@ -23,6 +23,9 @@ jobs:
     name: Run tests
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
     permissions:
       contents: read
     steps:
@@ -87,6 +90,7 @@ jobs:
           CLUSTER: dev-gcp
           RESOURCE: .nais/application/application-config-dev.yaml
           VAR: image=${{ needs.build-and-push.outputs.image }}
+          WAIT: 'true'
 
   deploy-prod:
     name: Deploy application to prod gcp
@@ -105,6 +109,7 @@ jobs:
           CLUSTER: prod-gcp
           RESOURCE: .nais/application/application-config-prod.yaml
           VAR: image=${{ needs.build-and-push.outputs.image }}
+          WAIT: 'true'
 
   release-prod:
     name: Create prod release
