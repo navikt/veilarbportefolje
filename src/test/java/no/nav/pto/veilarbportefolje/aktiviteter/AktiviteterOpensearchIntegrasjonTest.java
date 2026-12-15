@@ -1,6 +1,5 @@
 package no.nav.pto.veilarbportefolje.aktiviteter;
 
-import no.nav.common.json.JsonUtils;
 import no.nav.common.types.identer.AktorId;
 import no.nav.common.types.identer.EnhetId;
 import no.nav.common.types.identer.Fnr;
@@ -24,7 +23,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import static java.util.Optional.empty;
 import static no.nav.pto.veilarbportefolje.domene.FiltervalgDefaultsKt.getFiltervalgAktivteterForJavaTester;
@@ -78,19 +76,17 @@ public class AktiviteterOpensearchIntegrasjonTest extends EndToEndTest {
                 .setAktivitetStatus(KafkaAktivitetMelding.AktivitetStatus.GJENNOMFORES)
                 .setVersion(1L)
                 .setAvtalt(false));
-        verifiserAsynkront(5, TimeUnit.SECONDS, () -> {
-                    BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
-                            navKontor.getValue(),
-                            empty(),
-                            Sorteringsrekkefolge.STIGENDE,
-                            Sorteringsfelt.IKKE_SATT,
-                            filtervalg,
-                            null,
-                            null);
+        opensearchTestClient.refreshIndex();
+        BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
+                navKontor.getValue(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                filtervalg,
+                null,
+                null);
 
-                    assertThat(responseBrukere.getAntall()).isEqualTo(1);
-                }
-        );
+        assertThat(responseBrukere.getAntall()).isEqualTo(1);
     }
 
     @Test
@@ -114,20 +110,18 @@ public class AktiviteterOpensearchIntegrasjonTest extends EndToEndTest {
                                 .setCvKanDelesStatus(KafkaAktivitetMelding.CvKanDelesStatus.JA)
                                 .setSvarfrist("2044-02-03T00:00:00+02:00"))
         );
-        verifiserAsynkront(5, TimeUnit.SECONDS, () -> {
-                    BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
-                            navKontor.getValue(),
-                            empty(),
-                            Sorteringsrekkefolge.STIGENDE,
-                            Sorteringsfelt.IKKE_SATT,
-                            filtervalg,
-                            null,
-                            null);
+        opensearchTestClient.refreshIndex();
+        BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
+                navKontor.getValue(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                filtervalg,
+                null,
+                null);
 
-                    assertThat(responseBrukere.getAntall()).isEqualTo(1);
-                    assertThat(responseBrukere.getBrukere().getFirst().getNesteSvarfristCvStillingFraNav()).isEqualTo(LocalDate.parse("2044-02-03"));
-                }
-        );
+        assertThat(responseBrukere.getAntall()).isEqualTo(1);
+        assertThat(responseBrukere.getBrukere().getFirst().getNesteSvarfristCvStillingFraNav()).isEqualTo(LocalDate.parse("2044-02-03"));
     }
 
     @Test
@@ -165,18 +159,17 @@ public class AktiviteterOpensearchIntegrasjonTest extends EndToEndTest {
                 .setVersion(1L)
                 .setAvtalt(true)
         );
-        verifiserAsynkront(5, TimeUnit.SECONDS, () -> {
-            BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
-                    navKontor.getValue(),
-                    empty(),
-                    Sorteringsrekkefolge.STIGENDE,
-                    Sorteringsfelt.IKKE_SATT,
-                    filtervalgKunIAktivitet,
-                    null,
-                    null);
+        opensearchTestClient.refreshIndex();
+        BrukereMedAntall brukereIAktivitet = opensearchService.hentBrukere(
+                navKontor.getValue(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                filtervalgKunIAktivitet,
+                null,
+                null);
 
-            assertThat(responseBrukere.getAntall()).isEqualTo(2);
-        });
+        assertThat(brukereIAktivitet.getAntall()).isEqualTo(2);
 
         Filtervalg filtervalgIAktivitetOgStillingFraNav = getFiltervalgAktivteterForJavaTester(List.of(I_AKTIVITET), "", List.of(StillingFraNAVFilter.CV_KAN_DELES_STATUS_JA));
         BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
@@ -188,8 +181,6 @@ public class AktiviteterOpensearchIntegrasjonTest extends EndToEndTest {
                 null,
                 null);
 
-
-        System.out.println(JsonUtils.toJson(filtervalgKunIAktivitet));
         assertThat(responseBrukere.getAntall()).isEqualTo(1);
         assertEquals(aktorIdCvDeltMedNav.toString(), responseBrukere.getBrukere().getFirst().getAktoerid());
         assertThat(responseBrukere.getBrukere().getFirst().getNesteSvarfristCvStillingFraNav()).isEqualTo(LocalDate.parse("2044-02-03"));

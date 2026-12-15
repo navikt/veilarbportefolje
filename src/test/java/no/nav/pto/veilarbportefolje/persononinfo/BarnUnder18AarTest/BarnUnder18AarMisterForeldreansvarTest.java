@@ -7,9 +7,7 @@ import no.nav.common.client.pdl.PdlClientImpl;
 import no.nav.common.types.identer.AktorId;
 import no.nav.common.types.identer.Fnr;
 import no.nav.pto.veilarbportefolje.client.AktorClient;
-import no.nav.pto.veilarbportefolje.config.ApplicationConfigTest;
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer;
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexerPaDatafelt;
 import no.nav.pto.veilarbportefolje.oppfolging.OppfolgingRepositoryV2;
 import no.nav.pto.veilarbportefolje.oppfolgingsbruker.OppfolgingsbrukerRepositoryV3;
 import no.nav.pto.veilarbportefolje.persononinfo.*;
@@ -23,8 +21,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.ZonedDateTime;
@@ -38,7 +34,6 @@ import static no.nav.pto.veilarbportefolje.persononinfo.PdlService.hentAktivFnr;
 import static org.mockito.Mockito.mock;
 import static no.nav.pto.veilarbportefolje.util.TestUtil.readFileAsJsonString;
 
-@SpringBootTest(classes = ApplicationConfigTest.class)
 public class BarnUnder18AarMisterForeldreansvarTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -57,10 +52,7 @@ public class BarnUnder18AarMisterForeldreansvarTest {
 
     private final BarnUnder18AarRepository barnUnder18AarRepository;
 
-    @MockitoBean
-    private OpensearchIndexer opensearchIndexer;
-    @MockitoBean
-    private OpensearchIndexerPaDatafelt opensearchIndexerPaDatafelt;
+    private final OpensearchIndexer opensearchIndexer = mock(OpensearchIndexer.class);
     private final String pdlDokumentAsString = readFileAsJsonString("/PDL_Files/pdl_dokument.json", getClass());
 
     private final String pdlPersonBarnBolkResponsFraFil = readFileAsJsonString("/PDL_Files/person_barn_bolk_1.json", getClass());

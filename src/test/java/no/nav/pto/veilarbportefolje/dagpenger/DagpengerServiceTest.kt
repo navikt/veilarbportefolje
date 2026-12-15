@@ -42,7 +42,6 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Optional
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 class DagpengerServiceTest(
     @param:Autowired private val jdbcTemplate: JdbcTemplate,
@@ -257,22 +256,19 @@ class DagpengerServiceTest(
             ytelseDagpenger = listOf(YtelseDagpenger.HAR_DAGPENGER_ORDINAER)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                "1123",
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            "1123",
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
 
-            assertThat(responseBrukere.antall).isEqualTo(1)
-            assertThat(responseBrukere.brukere.first().ytelser.dagpenger).isNotNull()
-        }
+        assertThat(responseBrukere.antall).isEqualTo(1)
+        assertThat(responseBrukere.brukere.first().ytelser.dagpenger).isNotNull()
     }
 
     private fun setInitialState(aktorId: AktorId) {

@@ -1,12 +1,9 @@
 package no.nav.pto.veilarbportefolje.opensearch
 
-import no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent.Gruppe
 import no.nav.pto.veilarbportefolje.util.EndToEndTest
-import no.nav.pto.veilarbportefolje.util.OpensearchTestClient
-import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr
 import no.nav.pto.veilarbportefolje.util.TestDataUtils.randomNavKontor
 import org.assertj.core.api.Assertions.assertThat
@@ -26,8 +23,7 @@ class OpensearchServiceIntHentBrukereMedFnrTest @Autowired constructor(
         val brukere = listOf(bruker1, bruker2, ikkeEtterspurt)
         brukere.forEach { lagreIdenter(it) }
 
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, brukere)
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == brukere.size }
+        skrivTilIndeksOgRefresh(brukere)
 
         val resultat = opensearchService.hentBrukereMedFnr(
             listOf(bruker1.fnr!!, bruker2.fnr!!, randomFnr().toString())
@@ -44,8 +40,7 @@ class OpensearchServiceIntHentBrukereMedFnrTest @Autowired constructor(
         val historiskFnr = randomFnr().toString()
         lagreIdenter(bruker, historiskeFnr = listOf(historiskFnr))
 
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, listOf(bruker))
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        skrivTilIndeksOgRefresh(bruker)
 
         val resultat = opensearchService.hentBrukereMedFnr(listOf(historiskFnr))
 
@@ -66,8 +61,7 @@ class OpensearchServiceIntHentBrukereMedFnrTest @Autowired constructor(
             )
         )
 
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, listOf(bruker))
-        OpensearchTestClient.pollOpensearchUntil { opensearchTestClient.countDocuments() == 1 }
+        skrivTilIndeksOgRefresh(bruker)
 
         val resultat = opensearchService.hentBrukereMedFnr(listOf(aktivtFnr))
 
@@ -79,12 +73,6 @@ class OpensearchServiceIntHentBrukereMedFnrTest @Autowired constructor(
     fun skal_returnere_tom_liste_naar_ingen_fnr() {
         assertThat(opensearchService.hentBrukereMedFnr(emptyList())).isEmpty()
     }
-
-    private fun lagBruker(enhet: String) = PortefoljebrukerOpensearchModell(
-        aktoer_id = randomAktorId().get(),
-        fnr = randomFnr().toString(),
-        enhet_id = enhet,
-    )
 
     private fun lagreIdenter(bruker: PortefoljebrukerOpensearchModell, historiskeFnr: List<String> = emptyList()) {
         pdlIdentRepository.upsertIdenter(

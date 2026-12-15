@@ -35,16 +35,15 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.*
 import java.util.List
-import java.util.concurrent.TimeUnit
 
 
 class AapServiceTest(
-    @Autowired private val jdbcTemplate: JdbcTemplate,
-    @Autowired private val aapRepository: AapRepository,
-    @Autowired private val opensearchService: OpensearchService,
-    @Autowired private val opensearchIndexerPaDatafelt: OpensearchIndexerPaDatafelt,
-    @Autowired private val pdlIdentRepository: PdlIdentRepository,
-    @Autowired private val oppfolgingRepositoryV2: OppfolgingRepositoryV2
+    @param:Autowired private val jdbcTemplate: JdbcTemplate,
+    @param:Autowired private val aapRepository: AapRepository,
+    @param:Autowired private val opensearchService: OpensearchService,
+    @param:Autowired private val opensearchIndexerPaDatafelt: OpensearchIndexerPaDatafelt,
+    @param:Autowired private val pdlIdentRepository: PdlIdentRepository,
+    @param:Autowired private val oppfolgingRepositoryV2: OppfolgingRepositoryV2
 ) : EndToEndTest() {
     private lateinit var aapService: AapService
     private val aapClient: AapClient = mock()
@@ -74,7 +73,7 @@ class AapServiceTest(
 
     val norskIdent = Fnr.ofValidFnr("10108000000")
     val aktorId = AktorId.of("12345")
-    val identerBruker = List.of<PDLIdent>(
+    val identerBruker = listOf(
         PDLIdent(aktorId.get(), false, Gruppe.AKTORID),
         PDLIdent(norskIdent.get(), false, Gruppe.FOLKEREGISTERIDENT)
     )
@@ -186,10 +185,15 @@ class AapServiceTest(
         )
 
         val apiResponse =
-            AapVedtakResponseDto(vedtak = listOf(vedtakInnenfor, vedtakForTidlig), sakstatus = "FERDIGBEHANDLET", maksdato = null)
+            AapVedtakResponseDto(
+                vedtak = listOf(vedtakInnenfor, vedtakForTidlig),
+                sakstatus = "FERDIGBEHANDLET",
+                maksdato = null
+            )
         `when`(aapClient.hentAapVedtak(anyString(), anyString(), anyString())).thenReturn(apiResponse)
 
-        val resultat = aapService.hentVedtakMedSisteAapPeriodeFraApi(norskIdent.get(), oppfolgingStartdato.toLocalDate())
+        val resultat =
+            aapService.hentVedtakMedSisteAapPeriodeFraApi(norskIdent.get(), oppfolgingStartdato.toLocalDate())
         assertThat(resultat?.vedtak[0]).isEqualTo(vedtakInnenfor)
     }
 
@@ -209,22 +213,19 @@ class AapServiceTest(
             ytelseAapKelvin = listOf(YtelseAapKelvin.HAR_AAP)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                "1123",
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            "1123",
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
 
-            assertThat(responseBrukere.antall).isEqualTo(1)
-            assertThat(responseBrukere.brukere.first().ytelser.aap).isNotNull()
-        }
+        assertThat(responseBrukere.antall).isEqualTo(1)
+        assertThat(responseBrukere.brukere.first().ytelser.aap).isNotNull()
     }
 
     @Test
@@ -258,28 +259,25 @@ class AapServiceTest(
             ytelseAapKelvin = listOf(YtelseAapKelvin.HAR_AAP)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                navKontor.toString(),
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            navKontor.toString(),
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
 
-            assertThat(responseBrukere.antall).isEqualTo(0)
-        }
+        assertThat(responseBrukere.antall).isEqualTo(0)
     }
 
     @Test
     fun `skal oppdatere til ny ident og slette gammel rad når kafkamedling med ny ident kommer`() {
         // Given
         val norskIdentHistorisk = randomNorskIdent()
-        val identerBruker = List.of<PDLIdent>(
+        val identerBruker = listOf(
             PDLIdent(aktorId.get(), false, Gruppe.AKTORID),
             PDLIdent(norskIdent.get(), false, Gruppe.FOLKEREGISTERIDENT),
             PDLIdent(norskIdentHistorisk.get(), true, Gruppe.FOLKEREGISTERIDENT)
@@ -311,7 +309,7 @@ class AapServiceTest(
         `when`(aktorClient.hentAktorId(any())).thenReturn(aktorId)
         `when`(aapClient.hentAapVedtak(anyString(), anyString(), anyString())).thenReturn(mockedAapClientRespons)
 
-        val identerBruker = List.of<PDLIdent>(
+        val identerBruker = listOf(
             PDLIdent(aktorId.get(), false, Gruppe.AKTORID),
             PDLIdent(norskIdent.get(), false, Gruppe.FOLKEREGISTERIDENT),
         )
@@ -321,7 +319,7 @@ class AapServiceTest(
         populateOpensearch(navKontor, veilederId, aktorId.get())
 
         val nyNorskIdent = randomNorskIdent()
-        val identerBrukerMedNyIdent = List.of<PDLIdent>(
+        val identerBrukerMedNyIdent = listOf(
             PDLIdent(aktorId.get(), false, Gruppe.AKTORID),
             PDLIdent(norskIdent.get(), true, Gruppe.FOLKEREGISTERIDENT),
             PDLIdent(nyNorskIdent.get(), false, Gruppe.FOLKEREGISTERIDENT)
@@ -336,20 +334,17 @@ class AapServiceTest(
             ytelseAapKelvin = listOf(YtelseAapKelvin.HAR_AAP)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                "1123",
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
-            assertThat(responseBrukere.antall).isEqualTo(1)
-        }
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            "1123",
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
+        assertThat(responseBrukere.antall).isEqualTo(1)
 
     }
 
@@ -406,4 +401,4 @@ val uttdatertMockeAapClientRespons = AapVedtakResponseDto(
     sakstatus = "FERDIGBEHANDLET",
     maksdato = LocalDate.of(2027, 1, 1),
 
-)
+    )

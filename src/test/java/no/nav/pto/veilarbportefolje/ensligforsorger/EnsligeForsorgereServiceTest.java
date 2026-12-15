@@ -1,6 +1,5 @@
 package no.nav.pto.veilarbportefolje.ensligforsorger;
 
-import lombok.SneakyThrows;
 import no.nav.common.types.identer.AktorId;
 import no.nav.common.types.identer.Fnr;
 import no.nav.pto.veilarbportefolje.client.AktorClient;
@@ -11,7 +10,10 @@ import no.nav.pto.veilarbportefolje.ensligforsorger.domain.Aktivitetstype;
 import no.nav.pto.veilarbportefolje.ensligforsorger.domain.Periodetype;
 import no.nav.pto.veilarbportefolje.ensligforsorger.domain.Stønadstype;
 import no.nav.pto.veilarbportefolje.ensligforsorger.domain.Vedtaksresultat;
-import no.nav.pto.veilarbportefolje.ensligforsorger.dto.input.*;
+import no.nav.pto.veilarbportefolje.ensligforsorger.dto.input.Barn;
+import no.nav.pto.veilarbportefolje.ensligforsorger.dto.input.OvergangsstønadResponseDto;
+import no.nav.pto.veilarbportefolje.ensligforsorger.dto.input.Periode;
+import no.nav.pto.veilarbportefolje.ensligforsorger.dto.input.VedtakOvergangsstønadArbeidsoppfølging;
 import no.nav.pto.veilarbportefolje.ensligforsorger.dto.output.EnsligeForsorgerOvergangsstønadTiltakDto;
 import no.nav.pto.veilarbportefolje.opensearch.OpensearchService;
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell;
@@ -27,28 +29,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.ZonedDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Random;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
+import java.util.*;
 
 import static java.util.Optional.empty;
 import static no.nav.common.json.JsonUtils.fromJson;
 import static no.nav.pto.veilarbportefolje.domene.FiltervalgDefaultsKt.getFiltervalgMedEnsligeforsorgereForJavaTester;
 import static no.nav.pto.veilarbportefolje.domene.filtervalg.EnsligeForsorgere.OVERGANGSSTONAD;
 import static no.nav.pto.veilarbportefolje.ensligforsorger.domain.Periodetype.NY_PERIODE_FOR_NYTT_BARN;
-import static no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS;
-import static no.nav.pto.veilarbportefolje.util.OpensearchTestClient.pollOpensearchUntil;
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomAktorId;
 import static no.nav.pto.veilarbportefolje.util.TestDataUtils.randomFnr;
 import static no.nav.pto.veilarbportefolje.util.TestUtil.readTestResourceFile;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class EnsligeForsorgereServiceTest extends EndToEndTest {
     private final NavKontor navKontor = NavKontor.of("1123");
@@ -84,23 +76,21 @@ public class EnsligeForsorgereServiceTest extends EndToEndTest {
     public void testNyOvergangsstonadForBrukerIndex() {
         setInitialState();
         Filtervalg filtervalg = getFiltervalgMedEnsligeforsorgereForJavaTester(List.of(OVERGANGSSTONAD));
-        verifiserAsynkront(2, TimeUnit.SECONDS, () -> {
-                    BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
-                            navKontor.toString(),
-                            empty(),
-                            Sorteringsrekkefolge.STIGENDE,
-                            Sorteringsfelt.IKKE_SATT,
-                            filtervalg,
-                            null,
-                            null);
+        opensearchTestClient.refreshIndex();
+        BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
+                navKontor.toString(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                filtervalg,
+                null,
+                null);
 
-                    assertThat(responseBrukere.getAntall()).isEqualTo(1);
-                    assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getVedtaksPeriodetype()).isEqualTo("Ny periode for nytt barn");
-                    assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getHarAktivitetsplikt()).isEqualTo(false);
-                    assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getUtlopsDato()).isEqualTo(LocalDate.now().plusDays(20));
-                    assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getYngsteBarnsFodselsdato()).isEqualTo(LocalDate.of(2023, 5, 4));
-                }
-        );
+        assertThat(responseBrukere.getAntall()).isEqualTo(1);
+        assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getVedtaksPeriodetype()).isEqualTo("Ny periode for nytt barn");
+        assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getHarAktivitetsplikt()).isEqualTo(false);
+        assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getUtlopsDato()).isEqualTo(LocalDate.now().plusDays(20));
+        assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getYngsteBarnsFodselsdato()).isEqualTo(LocalDate.of(2023, 5, 4));
     }
 
     @Test
@@ -121,19 +111,17 @@ public class EnsligeForsorgereServiceTest extends EndToEndTest {
         );
 
         Filtervalg filtervalg = getFiltervalgMedEnsligeforsorgereForJavaTester(List.of(OVERGANGSSTONAD));
-        verifiserAsynkront(2, TimeUnit.SECONDS, () -> {
-                    BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
-                            navKontor.toString(),
-                            empty(),
-                            Sorteringsrekkefolge.STIGENDE,
-                            Sorteringsfelt.IKKE_SATT,
-                            filtervalg,
-                            null,
-                            null);
+        opensearchTestClient.refreshIndex();
+        BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
+                navKontor.toString(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                filtervalg,
+                null,
+                null);
 
-                    assertThat(responseBrukere.getAntall()).isEqualTo(0);
-                }
-        );
+        assertThat(responseBrukere.getAntall()).isEqualTo(0);
     }
 
     @Test
@@ -182,21 +170,19 @@ public class EnsligeForsorgereServiceTest extends EndToEndTest {
         ));
 
         Filtervalg filtervalg = getFiltervalgMedEnsligeforsorgereForJavaTester(List.of(OVERGANGSSTONAD));
-        verifiserAsynkront(2, TimeUnit.SECONDS, () -> {
-                    BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
-                            navKontor.toString(),
-                            empty(),
-                            Sorteringsrekkefolge.STIGENDE,
-                            Sorteringsfelt.IKKE_SATT,
-                            filtervalg,
-                            null,
-                            null);
+        opensearchTestClient.refreshIndex();
+        BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
+                navKontor.toString(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                filtervalg,
+                null,
+                null);
 
-                    assertThat(responseBrukere.getAntall()).isEqualTo(1);
-                    assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getVedtaksPeriodetype()).isEqualTo("Migrering fra Infotrygd");
-                    assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getHarAktivitetsplikt()).isNull();
-                }
-        );
+        assertThat(responseBrukere.getAntall()).isEqualTo(1);
+        assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getVedtaksPeriodetype()).isEqualTo("Migrering fra Infotrygd");
+        assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getHarAktivitetsplikt()).isNull();
     }
 
     @Test
@@ -223,21 +209,19 @@ public class EnsligeForsorgereServiceTest extends EndToEndTest {
         ));
 
         Filtervalg filtervalg = getFiltervalgMedEnsligeforsorgereForJavaTester(List.of(OVERGANGSSTONAD));
-        verifiserAsynkront(2, TimeUnit.SECONDS, () -> {
-                    BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
-                            navKontor.toString(),
-                            empty(),
-                            Sorteringsrekkefolge.STIGENDE,
-                            Sorteringsfelt.IKKE_SATT,
-                            filtervalg,
-                            null,
-                            null);
+        opensearchTestClient.refreshIndex();
+        BrukereMedAntall responseBrukere = opensearchService.hentBrukere(
+                navKontor.toString(),
+                empty(),
+                Sorteringsrekkefolge.STIGENDE,
+                Sorteringsfelt.IKKE_SATT,
+                filtervalg,
+                null,
+                null);
 
-                    assertThat(responseBrukere.getAntall()).isEqualTo(1);
-                    assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getVedtaksPeriodetype()).isEqualTo("Særlig tilsynskrevende barn");
-                    assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getHarAktivitetsplikt()).isNull();
-                }
-        );
+        assertThat(responseBrukere.getAntall()).isEqualTo(1);
+        assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getVedtaksPeriodetype()).isEqualTo("Særlig tilsynskrevende barn");
+        assertThat(responseBrukere.getBrukere().getFirst().getYtelser().getEnsligeForsorgereOvergangsstonad().getHarAktivitetsplikt()).isNull();
     }
 
     @Test
@@ -277,9 +261,7 @@ public class EnsligeForsorgereServiceTest extends EndToEndTest {
 
         var liste = List.of(bruker1, bruker2, bruker3, bruker4);
 
-        skrivBrukereTilTestindeks(liste);
-
-        pollOpensearchUntil(() -> opensearchTestClient.countDocuments() == liste.size());
+        skrivTilIndeksOgRefresh(liste);
 
         Filtervalg filtervalg = getFiltervalgMedEnsligeforsorgereForJavaTester(List.of(OVERGANGSSTONAD));
         BrukereMedAntall response = opensearchService.hentBrukere(
@@ -459,16 +441,6 @@ public class EnsligeForsorgereServiceTest extends EndToEndTest {
                         Vedtaksresultat.INNVILGET
                 )
         );
-    }
-
-    private void skrivBrukereTilTestindeks(List<PortefoljebrukerOpensearchModell> brukere) {
-        PortefoljebrukerOpensearchModell[] array = new PortefoljebrukerOpensearchModell[brukere.size()];
-        skrivBrukereTilTestindeks(brukere.toArray(array));
-    }
-
-    @SneakyThrows
-    private void skrivBrukereTilTestindeks(PortefoljebrukerOpensearchModell... brukere) {
-        opensearchIndexer.skrivBulkTilIndeks(BRUKERINDEKS_ALIAS, List.of(brukere));
     }
 
     @Test

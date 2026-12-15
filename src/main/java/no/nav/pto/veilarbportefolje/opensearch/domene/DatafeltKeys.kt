@@ -31,6 +31,9 @@ import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakshendelse
  * verdier.
  */
 object DatafeltKeys {
+    @JvmStatic
+    fun raw(felt: String) = "$felt.raw"
+
     object Personalia {
         val AKTOER_ID = PortefoljebrukerOpensearchModell::aktoer_id.name
         val BARN_UNDER_18_AAR = PortefoljebrukerOpensearchModell::barn_under_18_aar.name

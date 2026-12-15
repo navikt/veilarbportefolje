@@ -30,7 +30,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import java.time.ZonedDateTime
 import java.util.*
-import java.util.concurrent.TimeUnit
 
 class UforetrygdServiceTest(
     @param:Autowired private val jdbcTemplate: JdbcTemplate,
@@ -164,22 +163,19 @@ class UforetrygdServiceTest(
             ytelseUforetrygd = listOf(YtelseUforetrygd.HAR_UFORETRYGD)
         )
 
-        verifiserAsynkront(
-            2, TimeUnit.SECONDS
-        ) {
-            val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
-                "1123",
-                Optional.empty(),
-                Sorteringsrekkefolge.STIGENDE,
-                Sorteringsfelt.IKKE_SATT,
-                filtervalg,
-                null,
-                null
-            )
+        opensearchTestClient.refreshIndex()
+        val responseBrukere: BrukereMedAntall = opensearchService.hentBrukere(
+            "1123",
+            Optional.empty(),
+            Sorteringsrekkefolge.STIGENDE,
+            Sorteringsfelt.IKKE_SATT,
+            filtervalg,
+            null,
+            null
+        )
 
-            assertThat(responseBrukere.antall).isEqualTo(1)
-            assertThat(responseBrukere.brukere.first().ytelser.uforetrygd).isNotNull()
-        }
+        assertThat(responseBrukere.antall).isEqualTo(1)
+        assertThat(responseBrukere.brukere.first().ytelser.uforetrygd).isNotNull()
     }
 
     private fun setInitialState(aktorId: AktorId) {
