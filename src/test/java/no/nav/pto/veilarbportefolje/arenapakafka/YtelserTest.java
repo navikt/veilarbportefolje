@@ -215,7 +215,7 @@ public class YtelserTest extends EndToEndTest {
         YtelsesRepositoryV2 mockRepositoryV2 = mock(YtelsesRepositoryV2.class);
         List<YtelseDAO> ytelser = List.of(
                 new YtelseDAO().setSaksId(sak2).setStartDato(nextWeek).setUtlopsDato(nextWeek)
-                        .setType(TypeKafkaYtelse.TILTAKSPENGER)
+                        .setType(TypeKafkaYtelse.AAP)
                         .setRettighetstypeKode("LONN")
                         .setSakstypeKode("DAGP")
         );

@@ -39,7 +39,6 @@ fun getFiltervalgDefaults(): Filtervalg = Filtervalg(
     ytelseAapArena = emptyList(),
     ytelseAapKelvin = emptyList(),
     ytelseTiltakspenger = emptyList(),
-    ytelseTiltakspengerArena = emptyList(),
     ytelseDagpenger = emptyList(),
     ytelseDagpengerArena = emptyList(),
     ytelseUngdomsprogram = emptyList(),

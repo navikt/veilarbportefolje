@@ -2,8 +2,8 @@ package no.nav.pto.veilarbportefolje.opensearch
 
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.JobbSituasjonBeskrivelse
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.inkludereSituasjonerFraBadeVeilarbregistreringOgArbeidssoekerregistrering
-import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
 import no.nav.pto.veilarbportefolje.auth.BrukerinnsynTilganger
+import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
 import no.nav.pto.veilarbportefolje.domene.YtelseMapping
 import no.nav.pto.veilarbportefolje.domene.filtervalg.*
 import no.nav.pto.veilarbportefolje.fargekategori.FargekategoriVerdi
@@ -192,36 +192,21 @@ class OpensearchFilterQueryBuilder {
             val subQueryArena = QueryBuilders.boolQuery()
             val combinedSubQuery = QueryBuilders.boolQuery()
 
-            filtervalg.ytelseAapArena.forEach(Consumer { ytelseArena: YtelseAapArena? ->
-                when (ytelseArena) {
-                    YtelseAapArena.HAR_AAP_ORDINAR -> subQueryArena.should(
-                        QueryBuilders.matchQuery(
-                            YTELSE,
-                            YtelseMapping.AAP_MAXTID
-                        )
-                    )
+            filtervalg.ytelseAapArena.forEach {
+                when (it) {
+                    YtelseAapArena.HAR_AAP_ORDINAR ->
+                        subQueryArena.should(QueryBuilders.matchQuery(YTELSE, YtelseMapping.AAP_MAXTID))
 
-                    YtelseAapArena.HAR_AAP_UNNTAK -> subQueryArena.should(
-                        QueryBuilders.matchQuery(
-                            YTELSE,
-                            YtelseMapping.AAP_UNNTAK
-                        )
-                    )
-
-                    else -> {
-                        throw IllegalStateException("ytelseArena har ugyldig verdi")
-                    }
+                    YtelseAapArena.HAR_AAP_UNNTAK ->
+                        subQueryArena.should(QueryBuilders.matchQuery(YTELSE, YtelseMapping.AAP_UNNTAK))
                 }
-            })
+            }
 
-            filtervalg.ytelseAapKelvin.forEach(Consumer { ytelseKelvin: YtelseAapKelvin? ->
-                when (ytelseKelvin) {
+            filtervalg.ytelseAapKelvin.forEach {
+                when (it) {
                     YtelseAapKelvin.HAR_AAP -> subQueryKelvin.should(QueryBuilders.termQuery(AAP_KELVIN, true))
-                    else -> {
-                        throw IllegalStateException("ytelseKelvin har ugyldig verdi")
-                    }
                 }
-            })
+            }
 
             if (filtervalg.harYtelseAapArenaFilter()) {
                 combinedSubQuery.should(subQueryArena)
@@ -234,49 +219,17 @@ class OpensearchFilterQueryBuilder {
         }
 
 
-        if (filtervalg.harYtelseTiltakspengerFilter() || filtervalg.harYtelseTiltakspengerArenaFilter()) {
+        if (filtervalg.harYtelseTiltakspengerFilter()) {
             val subQueryTiltakspenger = QueryBuilders.boolQuery()
-            val subQueryTiltakspengerArena = QueryBuilders.boolQuery()
-            val combinedSubQuery = QueryBuilders.boolQuery()
 
-            filtervalg.ytelseTiltakspenger.forEach(Consumer { ytelseTiltakspenger: YtelseTiltakspenger? ->
-                when (ytelseTiltakspenger) {
-                    YtelseTiltakspenger.HAR_TILTAKSPENGER -> subQueryTiltakspenger.should(
-                        QueryBuilders.termQuery(
-                            TILTAKSPENGER,
-                            true
-                        )
-                    )
-
-                    else -> {
-                        throw IllegalStateException("ytelseTiltakspenger har ugyldig verdi")
-                    }
+            filtervalg.ytelseTiltakspenger.forEach {
+                when (it) {
+                    YtelseTiltakspenger.HAR_TILTAKSPENGER ->
+                        subQueryTiltakspenger.should(QueryBuilders.termQuery(TILTAKSPENGER, true))
                 }
-            })
-
-            filtervalg.ytelseTiltakspengerArena.forEach(Consumer { ytelseTiltakspenger: YtelseTiltakspengerArena? ->
-                when (ytelseTiltakspenger) {
-                    YtelseTiltakspengerArena.HAR_TILTAKSPENGER -> subQueryTiltakspengerArena.should(
-                        QueryBuilders.matchQuery(
-                            YTELSE,
-                            YtelseMapping.TILTAKSPENGER
-                        )
-                    )
-
-                    else -> {
-                        throw IllegalStateException("ytelseTiltakspengerArena har ugyldig verdi")
-                    }
-                }
-            })
-
-            if (filtervalg.harYtelseTiltakspengerFilter()) {
-                combinedSubQuery.should(subQueryTiltakspenger)
-            }
-            if (filtervalg.harYtelseTiltakspengerArenaFilter()) {
-                combinedSubQuery.should(subQueryTiltakspengerArena)
             }
 
-            queryBuilder.must(combinedSubQuery)
+            queryBuilder.must(subQueryTiltakspenger)
         }
 
 
@@ -291,77 +244,25 @@ class OpensearchFilterQueryBuilder {
 
             val combinedSubQuery = QueryBuilders.boolQuery()
 
-            filtervalg.ytelseDagpenger.forEach(Consumer { ytelseDagpenger: YtelseDagpenger? ->
-                when (ytelseDagpenger) {
-                    YtelseDagpenger.HAR_DAGPENGER_ORDINAER -> {
-                        subQueryDagpenger.should(
-                            QueryBuilders.matchQuery(
-                                "$DAGPENGER.$DAGPENGER_RETTIGHETSTYPE",
-                                DagpengerRettighetstype.DAGPENGER_ARBEIDSSOKER_ORDINAER
-                            )
-                        )
-                    }
-
-                    YtelseDagpenger.HAR_DAGPENGER_MED_PERMITTERING -> {
-                        subQueryDagpenger.should(
-                            QueryBuilders.matchQuery(
-                                "$DAGPENGER.$DAGPENGER_RETTIGHETSTYPE",
-                                DagpengerRettighetstype.DAGPENGER_PERMITTERING_ORDINAER
-                            )
-                        )
-
-                    }
-
-                    YtelseDagpenger.HAR_DAGPENGER_MED_PERMITTERING_FISKEINDUSTRI -> {
-                        subQueryDagpenger.should(
-                            QueryBuilders.matchQuery(
-                                "$DAGPENGER.$DAGPENGER_RETTIGHETSTYPE",
-                                DagpengerRettighetstype.DAGPENGER_PERMITTERING_FISKEINDUSTRI.toString()
-                            )
-                        )
-                    }
-
-                    else -> {
-                        throw IllegalStateException("ytelseDagspenger har ugyldig verdi")
-                    }
+            val rettighetstypeFelt = "$DAGPENGER.$DAGPENGER_RETTIGHETSTYPE"
+            filtervalg.ytelseDagpenger.forEach {
+                val rettighetstype = when (it) {
+                    YtelseDagpenger.HAR_DAGPENGER_ORDINAER -> DagpengerRettighetstype.DAGPENGER_ARBEIDSSOKER_ORDINAER
+                    YtelseDagpenger.HAR_DAGPENGER_MED_PERMITTERING -> DagpengerRettighetstype.DAGPENGER_PERMITTERING_ORDINAER
+                    YtelseDagpenger.HAR_DAGPENGER_MED_PERMITTERING_FISKEINDUSTRI -> DagpengerRettighetstype.DAGPENGER_PERMITTERING_FISKEINDUSTRI
                 }
-            })
+                subQueryDagpenger.should(QueryBuilders.matchQuery(rettighetstypeFelt, rettighetstype))
+            }
 
-            filtervalg.ytelseDagpengerArena.forEach(Consumer { ytelseArena: YtelseDagpengerArena? ->
-                when (ytelseArena) {
-                    YtelseDagpengerArena.HAR_DAGPENGER_ORDINAER -> subQueryDagpengerArena.should(
-                        QueryBuilders.matchQuery(
-                            YTELSE,
-                            YtelseMapping.ORDINARE_DAGPENGER
-                        )
-                    )
-
-                    YtelseDagpengerArena.HAR_DAGPENGER_MED_PERMITTERING -> subQueryDagpengerArena.should(
-                        QueryBuilders.matchQuery(
-                            YTELSE,
-                            YtelseMapping.DAGPENGER_MED_PERMITTERING
-                        )
-                    )
-
-                    YtelseDagpengerArena.HAR_DAGPENGER_MED_PERMITTERING_FISKEINDUSTRI -> subQueryDagpengerArena.should(
-                        QueryBuilders.matchQuery(
-                            YTELSE,
-                            YtelseMapping.DAGPENGER_MED_PERMITTERING_FISKEINDUSTRI
-                        )
-                    )
-
-                    YtelseDagpengerArena.HAR_DAGPENGER_LONNSGARANTIMIDLER -> subQueryDagpengerArena.should(
-                        QueryBuilders.matchQuery(
-                            YTELSE,
-                            YtelseMapping.LONNSGARANTIMIDLER_DAGPENGER
-                        )
-                    )
-
-                    else -> {
-                        throw IllegalStateException("ytelseArena har ugyldig verdi")
-                    }
+            filtervalg.ytelseDagpengerArena.forEach {
+                val ytelse = when (it) {
+                    YtelseDagpengerArena.HAR_DAGPENGER_ORDINAER -> YtelseMapping.ORDINARE_DAGPENGER
+                    YtelseDagpengerArena.HAR_DAGPENGER_MED_PERMITTERING -> YtelseMapping.DAGPENGER_MED_PERMITTERING
+                    YtelseDagpengerArena.HAR_DAGPENGER_MED_PERMITTERING_FISKEINDUSTRI -> YtelseMapping.DAGPENGER_MED_PERMITTERING_FISKEINDUSTRI
+                    YtelseDagpengerArena.HAR_DAGPENGER_LONNSGARANTIMIDLER -> YtelseMapping.LONNSGARANTIMIDLER_DAGPENGER
                 }
-            })
+                subQueryDagpengerArena.should(QueryBuilders.matchQuery(YTELSE, ytelse))
+            }
 
             if (filtervalg.harYtelseDagpengerFilter()) {
                 subQueryDagpenger.minimumShouldMatch(1)
@@ -876,7 +777,10 @@ class OpensearchFilterQueryBuilder {
             statusFilter(StatustallAggregationKey.UTGATTE_VARSEL, Brukerstatus.UTGATTE_VARSEL),
             statusFilter(StatustallAggregationKey.UDELTE_SAMTALEREFERAT, Brukerstatus.UDELT_SAMTALEREFERAT),
             statusFilter(StatustallAggregationKey.KANDIDAT_FOR_UTMELDING, Brukerstatus.KANDIDAT_FOR_UTMELDING),
-            statusFilter(StatustallAggregationKey.CV_KAN_DELES_STILLING_FRA_NAV, Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV)
+            statusFilter(
+                StatustallAggregationKey.CV_KAN_DELES_STILLING_FRA_NAV,
+                Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV
+            )
         )
 
         return SearchSourceBuilder()
