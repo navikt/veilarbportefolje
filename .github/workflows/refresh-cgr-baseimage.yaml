@@ -1,0 +1,135 @@
+name: Refresh Chainguard base image
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-application
+  queue: max
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DEPLOYED_BASEIMAGE_KEY: deployed-cgr-baseimage-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the queued run is still current
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "Skipping refresh: main has moved to $latest."
+          else
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore the last successfully deployed base image
+        if: steps.revision.outputs.current == 'true'
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ${{ runner.temp }}/deployed-cgr-baseimage
+          key: ${{ env.DEPLOYED_BASEIMAGE_KEY }}
+          restore-keys: deployed-cgr-baseimage-
+
+      - name: Log in to Artifact Registry
+        if: steps.revision.outputs.current == 'true'
+        uses: nais/login@40b72a35a18ddf2ad74b632461139ab838cc2a2f # v0
+        with:
+          team: obo
+
+      - name: Pin the current base image for this build
+        if: steps.revision.outputs.current == 'true'
+        id: base
+        shell: bash
+        run: |
+          read -r instruction image extra < Dockerfile
+          if [[ "$instruction" != FROM || -n "$extra" ||
+                ! "$image" =~ ^europe-north1-docker\.pkg\.dev/cgr-nav/pull-through/nav\.no/jre:openjdk-[0-9]+$ ]]; then
+            echo '::error::The first Dockerfile line must reference a tagged Chainguard JRE from the Nav registry.'
+            exit 1
+          fi
+
+          digest=$(docker buildx imagetools inspect "$image" | awk '/^Digest:/ && !seen++ { print $2 }')
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not resolve a SHA-256 digest for $image."
+            exit 1
+          fi
+
+          image_ref="$image@$digest"
+          state_file="$RUNNER_TEMP/deployed-cgr-baseimage"
+          if [[ -f "$state_file" && "$image_ref" == "$(< "$state_file")" ]]; then
+            echo "Base image already deployed: $image_ref"
+          else
+            printf 'FROM %s\n' "$image_ref" > Dockerfile.cgr
+            tail -n +2 Dockerfile >> Dockerfile.cgr
+            printf 'image_ref=%s\n' "$image_ref" >> "$GITHUB_OUTPUT"
+            echo "Refreshing to $image_ref."
+          fi
+
+      - name: Set up Java 21
+        if: steps.base.outputs.image_ref != ''
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          java-version: 21
+          distribution: temurin
+          cache: maven
+
+      - name: Test and package the application
+        if: steps.base.outputs.image_ref != ''
+        env:
+          MAVEN_OPTS: -Xss1024M -Xmx2048M
+          GITHUB_TOKEN: ${{ github.token }}
+        run: mvn -B verify
+
+      - name: Build and publish the refreshed application image
+        if: steps.base.outputs.image_ref != ''
+        id: build
+        uses: nais/docker-build-push@2cbd64fdee88210aa12d6e871b4672f036a55ee7 # v1
+        with:
+          team: obo
+          dockerfile: Dockerfile.cgr
+
+      - name: Deploy to dev-gcp
+        if: steps.base.outputs.image_ref != ''
+        uses: nais/deploy/actions/deploy@d003bddf74ce5b96fa3056ae60bd4b9b3bbc89ef # v3
+        env:
+          CLUSTER: dev-gcp
+          RESOURCE: .nais/application/application-config-dev.yaml
+          VAR: image=${{ steps.build.outputs.image }}
+          WAIT: 'true'
+
+      - name: Deploy to prod-gcp
+        if: steps.base.outputs.image_ref != ''
+        uses: nais/deploy/actions/deploy@d003bddf74ce5b96fa3056ae60bd4b9b3bbc89ef # v3
+        env:
+          CLUSTER: prod-gcp
+          RESOURCE: .nais/application/application-config-prod.yaml
+          VAR: image=${{ steps.build.outputs.image }}
+          WAIT: 'true'
+
+      # Record the digest only after prod succeeds, so a failed deploy is retried.
+      - name: Record the deployed base image
+        if: steps.base.outputs.image_ref != ''
+        env:
+          IMAGE_REF: ${{ steps.base.outputs.image_ref }}
+        run: printf '%s\n' "$IMAGE_REF" > "$RUNNER_TEMP/deployed-cgr-baseimage"
+
+      - name: Save the deployed base image
+        if: steps.base.outputs.image_ref != ''
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ${{ runner.temp }}/deployed-cgr-baseimage
+          key: ${{ env.DEPLOYED_BASEIMAGE_KEY }}
