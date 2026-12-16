@@ -52,7 +52,11 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
 
     companion object {
         private fun dagpenger(harDagpenger: Boolean, rettighetstype: DagpengerRettighetstype?, dager: Int?) =
-            DagpengerForOpensearch(harDagpenger = harDagpenger, rettighetstype = rettighetstype, antallResterendeDager = dager)
+            DagpengerForOpensearch(
+                harDagpenger = harDagpenger,
+                rettighetstype = rettighetstype,
+                antallResterendeDager = dager
+            )
 
         private fun ungdomsprogram() = UngdomsprogramForOpensearch(
             fraOgMed = LocalDate.now().minusMonths(1),
@@ -61,7 +65,8 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
             harForlengetPeriode = false
         )
 
-        private fun uforetrygd() = UforetrygdForOpensearch(virkningsdato = LocalDate.now().minusMonths(1), uforegrad = 60)
+        private fun uforetrygd() =
+            UforetrygdForOpensearch(virkningsdato = LocalDate.now().minusMonths(1), uforegrad = 60)
 
         @JvmStatic
         fun ytelsefiltre() = listOf(
@@ -88,14 +93,6 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
                 ),
                 treff = listOf { tiltakspenger = true },
                 ikkeTreff = listOf { tiltakspenger = false },
-            ),
-            Ytelsecase(
-                "Tiltakspenger i Arena",
-                getFiltervalgDefaults().copy(
-                    ytelseTiltakspengerArena = listOf(YtelseTiltakspengerArena.HAR_TILTAKSPENGER)
-                ),
-                treff = listOf { ytelse = "TILTAKSPENGER" },
-                ikkeTreff = listOf { ytelse = "ORDINARE_DAGPENGER" },
             ),
             Ytelsecase(
                 "Dagpenger i DPSAK",
@@ -131,7 +128,7 @@ class OpensearchServiceIntYtelsefilterTest @Autowired constructor(
                     { ytelse = YtelseMapping.DAGPENGER_MED_PERMITTERING_FISKEINDUSTRI.name },
                     { ytelse = YtelseMapping.LONNSGARANTIMIDLER_DAGPENGER.name },
                 ),
-                ikkeTreff = listOf { ytelse = "TILTAKSPENGER" },
+                ikkeTreff = listOf { ytelse = YtelseMapping.AAP_MAXTID.name },
             ),
             Ytelsecase(
                 "Ungdomsprogram",

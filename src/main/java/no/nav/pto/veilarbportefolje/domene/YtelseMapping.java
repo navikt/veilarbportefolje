@@ -32,9 +32,6 @@ public enum YtelseMapping {
                     "AA".equals(vedtak.getSakstypeKode())
                     && "AAP".equals(vedtak.getRettighetstypeKode())
                     && (vedtak.getAntallDagerIgjenUnntak() != null)
-    ),
-    TILTAKSPENGER(
-            (vedtak) -> "INDIV".equals(vedtak.getSakstypeKode()) && "BASI".equals(vedtak.getRettighetstypeKode())
     );
 
     public final Predicate<YtelseDAO> sjekk;
@@ -44,10 +41,10 @@ public enum YtelseMapping {
     }
 
     public static YtelseMapping of(String s) {
-        if (s == null) {
-            return null;
-        }
-        return valueOf(s);
+        return Stream.of(values())
+                .filter(mapping -> mapping.name().equals(s))
+                .findFirst()
+                .orElse(null);
     }
 
     public static Optional<YtelseMapping> of(YtelseDAO vedtak) {
