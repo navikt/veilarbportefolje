@@ -44,7 +44,8 @@ class SisteDialogRepositoryTest(
 
         val rows = jdbcTemplate.queryForList(
             """
-                SELECT ${DIALOG_ID},${AKTOR_ID},${TIDSPUNKT},${HENDELSES_TYPE},${KAFKA_KEY},${KAFKA_OFFSET},${KAFKA_PARTITION}
+                SELECT ${AKTOR_ID},${VEILEDER_DIALOG_ID},${VEILEDER_DIALOG_TIDSPUNKT},${BRUKER_DIALOG_ID},${BRUKER_DIALOG_TIDSPUNKT},
+                ${KAFKA_KEY},${KAFKA_OFFSET},${KAFKA_PARTITION}
                 FROM ${TABLE_NAME}
                 WHERE ${AKTOR_ID} = ?
             """.trimIndent(),
@@ -53,10 +54,11 @@ class SisteDialogRepositoryTest(
 
         assertThat(rows).hasSize(1)
         assertThat(rows.single())
-            .containsEntry(DIALOG_ID.lowercase(), "202")
             .containsEntry(AKTOR_ID.lowercase(), aktorId)
-            .containsEntry(TIDSPUNKT.lowercase(), "2026-02-01T10:00:00Z")
-            .containsEntry(HENDELSES_TYPE.lowercase(), "sisteMeldingBruker")
+            .containsEntry(VEILEDER_DIALOG_ID.lowercase(), null)
+            .containsEntry(VEILEDER_DIALOG_TIDSPUNKT.lowercase(), null)
+            .containsEntry(BRUKER_DIALOG_ID.lowercase(), "202")
+            .containsEntry(BRUKER_DIALOG_TIDSPUNKT.lowercase(), "2026-02-01T10:00:00Z")
             .containsEntry(KAFKA_KEY.lowercase(), aktorId)
             .containsEntry(KAFKA_OFFSET.lowercase(), 21L)
             .containsEntry(KAFKA_PARTITION.lowercase(), 3)

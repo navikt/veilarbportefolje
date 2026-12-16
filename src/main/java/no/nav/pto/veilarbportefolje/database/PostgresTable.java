@@ -127,8 +127,10 @@ public class PostgresTable {
         public static final String TABLE_NAME = "SISTE_OPPFOLGING_HENDELSE_DIALOG";
 
         public static final String AKTOR_ID = "AKTOR_ID";
-        public static final String DIALOG_ID = "DIALOG_ID";
-        public static final String TIDSPUNKT = "TIDSPUNKT";
+        public static final String VEILEDER_DIALOG_ID = "VEILEDER_DIALOG_ID";
+        public static final String VEILEDER_DIALOG_TIDSPUNKT = "VEILEDER_DIALOG_TIDSPUNKT";
+        public static final String BRUKER_DIALOG_ID = "BRUKER_DIALOG_ID";
+        public static final String BRUKER_DIALOG_TIDSPUNKT = "BRUKER_DIALOG_TIDSPUNKT";
         public static final String HENDELSES_TYPE = "HENDELSES_TYPE";
         public static final String KAFKA_OFFSET = "KAFKA_OFFSET";
         public static final String KAFKA_PARTITION = "KAFKA_PARTITION";
