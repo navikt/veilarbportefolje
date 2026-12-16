@@ -20,7 +20,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 
 import java.time.ZonedDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import static no.nav.pto.veilarbportefolje.opensearch.OpensearchConfig.BRUKERINDEKS_ALIAS;
 
@@ -56,7 +58,6 @@ public abstract class EndToEndTest {
     @BeforeEach
     void setUp() {
         try {
-            TimeZone.setDefault(TimeZone.getTimeZone(Optional.ofNullable(System.getenv("TZ")).orElse("Europe/Oslo")));
             opensearchAdminService.opprettNyIndeks(BRUKERINDEKS_ALIAS);
         } catch (Exception e) {
             opensearchAdminService.slettIndex(BRUKERINDEKS_ALIAS);

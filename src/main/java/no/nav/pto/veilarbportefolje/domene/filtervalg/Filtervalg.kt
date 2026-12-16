@@ -40,7 +40,6 @@ data class Filtervalg(
     val ytelseAapArena: List<YtelseAapArena>,
     val ytelseAapKelvin: List<YtelseAapKelvin>,
     val ytelseTiltakspenger: List<YtelseTiltakspenger>,
-    val ytelseTiltakspengerArena: List<YtelseTiltakspengerArena>,
     val ytelseDagpenger: List<YtelseDagpenger>,
     val ytelseDagpengerArena: List<YtelseDagpengerArena>,
     val ytelseUngdomsprogram: List<YtelseUngdomsprogram>,
@@ -84,7 +83,6 @@ data class Filtervalg(
                 harYtelseAapArenaFilter() ||
                 harYtelseAapKelvinFilter() ||
                 harYtelseTiltakspengerFilter() ||
-                harYtelseTiltakspengerArenaFilter() ||
                 harYtelseDagpengerFilter() ||
                 harYtelseDagpengerArenaFilter() ||
                 harYtelseUngdomsprogramFilter() ||
@@ -120,9 +118,6 @@ data class Filtervalg(
 
     fun harYtelseTiltakspengerFilter(): Boolean =
         ytelseTiltakspenger.isNotEmpty()
-
-    fun harYtelseTiltakspengerArenaFilter(): Boolean =
-        ytelseTiltakspengerArena.isNotEmpty()
 
     fun harYtelseDagpengerArenaFilter(): Boolean =
         ytelseDagpengerArena.isNotEmpty()
