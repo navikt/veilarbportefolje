@@ -9,9 +9,11 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 import static no.nav.pto.veilarbportefolje.arenapakafka.ArenaUtils.getLocalDateTimeOrNull;
 import static no.nav.pto.veilarbportefolje.database.PostgresTable.YTELSESVEDTAK.*;
@@ -49,9 +51,12 @@ public class YtelsesRepositoryV2 {
             return new ArrayList<>();
         }
 
-        final String hentRadSql = "SELECT * FROM YTELSESVEDTAK WHERE AKTORID = ?";
+        final String hentRadSql = "SELECT * FROM YTELSESVEDTAK WHERE AKTORID = ? AND YTELSESTYPE = ANY (?::varchar[])";
+        String stottedeYtelsestyper = Arrays.stream(TypeKafkaYtelse.values())
+                .map(Enum::name)
+                .collect(joining(",", "{", "}"));
 
-        return db.queryForList(hentRadSql, aktorId.get())
+        return db.queryForList(hentRadSql, aktorId.get(), stottedeYtelsestyper)
                 .stream().map(this::mapTilYtelseDAO)
                 .collect(toList());
     }
