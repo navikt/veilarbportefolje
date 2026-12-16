@@ -4,6 +4,7 @@ import no.nav.pto.veilarbportefolje.aap.domene.AapRettighetstype
 import no.nav.pto.veilarbportefolje.domene.EnsligeForsorgereOvergangsstonad
 import no.nav.pto.veilarbportefolje.domene.HuskelappForBruker
 import no.nav.pto.veilarbportefolje.domene.Statsborgerskap
+import no.nav.pto.veilarbportefolje.domene.SisteOppfolging
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.*
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Hendelse
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
@@ -67,6 +68,7 @@ data class PortefoljebrukerOpensearchModell(
     var utkast_14a_status: String? = null,
     var utkast_14a_status_endret: String? = null,
     var veileder_id: String? = null,
+    var sisteOppfolging: SisteOppfolging? = null,
 
     // Arbeidssøker
     var arbeidssoekerregisteret: ArbeidssoekerregisteretForOpensearch? = null,
@@ -137,5 +139,5 @@ data class PortefoljebrukerOpensearchModell(
     var huskelapp: HuskelappForBruker? = null,
     var tiltakshendelse: Tiltakshendelse? = null,
     var hendelser: Map<Kategori, Hendelse.HendelseInnhold>? = null,
-    var sykmeldt: SykmeldtForOpensearch? = null
+    var sykmeldt: SykmeldtForOpensearch? = null,
 )

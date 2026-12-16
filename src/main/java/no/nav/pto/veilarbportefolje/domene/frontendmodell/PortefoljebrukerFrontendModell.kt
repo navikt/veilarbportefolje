@@ -1,6 +1,7 @@
 package no.nav.pto.veilarbportefolje.domene.frontendmodell
 
 import no.nav.pto.veilarbportefolje.domene.HuskelappForBruker
+import no.nav.pto.veilarbportefolje.domene.SisteOppfolging
 import no.nav.pto.veilarbportefolje.persononinfo.barnUnder18Aar.BarnUnder18AarData
 import java.time.LocalDate
 
@@ -37,6 +38,8 @@ data class PortefoljebrukerFrontendModell(
     val ytelser: YtelserForBruker,
     val vedtak14a: Vedtak14aForBruker,
     val sykmeldt: Sykmeldt?,
+
+    val sisteOppfolging: SisteOppfolging?,
 
     var huskelapp: HuskelappForBruker?,
     var fargekategori: String?,

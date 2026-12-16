@@ -3,6 +3,7 @@ package no.nav.pto.veilarbportefolje.domene.frontendmodell
 import no.nav.pto.veilarbportefolje.aap.domene.AapRettighetstype
 import no.nav.pto.veilarbportefolje.auth.BrukerinnsynTilganger
 import no.nav.pto.veilarbportefolje.dagpenger.domene.DagpengerRettighetstype
+import no.nav.pto.veilarbportefolje.domene.SisteOppfolging
 import no.nav.pto.veilarbportefolje.domene.YtelseMapping
 import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetAvansertFilterverdier
 import no.nav.pto.veilarbportefolje.domene.filtervalg.AktivitetFilterverdier
@@ -178,6 +179,7 @@ object PortefoljebrukerFrontendModellMapper {
                 uforetrygd = mapUforetrygd(opensearchBruker)
             ),
             sykmeldt = mapSykmeldt(opensearchBruker.sykmeldt),
+            sisteOppfolging = mapSisteOppfolging(opensearchBruker.sisteOppfolging),
             huskelapp = opensearchBruker.huskelapp,
             fargekategori = opensearchBruker.fargekategori,
             fargekategoriEnhetId = opensearchBruker.fargekategori_enhetId
@@ -317,6 +319,17 @@ object PortefoljebrukerFrontendModellMapper {
             startdato = sykmeldt.startdato,
             sluttdato = sykmeldt.sluttdato,
             harArbeidsgiver = if (sykmeldt.harArbeidsgiver) "Ja" else "Nei"
+        )
+    }
+
+    private fun mapSisteOppfolging(sisteOppfolging: SisteOppfolging?): SisteOppfolging? {
+        if (sisteOppfolging == null) return null
+        return SisteOppfolging(
+            sisteMoteGjennomfort = sisteOppfolging.sisteMoteGjennomfort,
+            motereferat = sisteOppfolging.motereferat,
+            nesteMotePlanlagt = sisteOppfolging.nesteMotePlanlagt,
+            sisteMeldingVeileder = sisteOppfolging.sisteMeldingVeileder,
+            sisteMeldingBruker = sisteOppfolging.sisteMeldingBruker
         )
     }
 
