@@ -105,6 +105,40 @@ public class PostgresTable {
         public static final String RAD_OPPDATERT = "RAD_OPPDATERT";
     }
 
+    public static final class SISTE_OPPFOLGING_HENDELSE_AKTIVITET {
+        private SISTE_OPPFOLGING_HENDELSE_AKTIVITET() { /* no-op */ }
+
+        public static final String TABLE_NAME = "SISTE_OPPFOLGING_HENDELSE_AKTIVITET";
+
+        public static final String AKTOR_ID = "AKTOR_ID";
+        public static final String AKTIVITET_ID = "AKTIVITET_ID";
+        public static final String TIDSPUNKT = "TIDSPUNKT";
+        public static final String HENDELSES_TYPE = "HENDELSES_TYPE";
+        public static final String KAFKA_OFFSET = "KAFKA_OFFSET";
+        public static final String KAFKA_PARTITION = "KAFKA_PARTITION";
+        public static final String KAFKA_KEY = "KAFKA_KEY";
+        public static final String RAD_OPPRETTET = "RAD_OPPRETTET";
+        public static final String RAD_SIST_ENDRET = "RAD_SIST_ENDRET";
+    }
+
+    public static final class SISTE_OPPFOLGING_HENDELSE_DIALOG {
+        private SISTE_OPPFOLGING_HENDELSE_DIALOG() { /* no-op */ }
+
+        public static final String TABLE_NAME = "SISTE_OPPFOLGING_HENDELSE_DIALOG";
+
+        public static final String AKTOR_ID = "AKTOR_ID";
+        public static final String VEILEDER_DIALOG_ID = "VEILEDER_DIALOG_ID";
+        public static final String VEILEDER_DIALOG_TIDSPUNKT = "VEILEDER_DIALOG_TIDSPUNKT";
+        public static final String BRUKER_DIALOG_ID = "BRUKER_DIALOG_ID";
+        public static final String BRUKER_DIALOG_TIDSPUNKT = "BRUKER_DIALOG_TIDSPUNKT";
+        public static final String HENDELSES_TYPE = "HENDELSES_TYPE";
+        public static final String KAFKA_OFFSET = "KAFKA_OFFSET";
+        public static final String KAFKA_PARTITION = "KAFKA_PARTITION";
+        public static final String KAFKA_KEY = "KAFKA_KEY";
+        public static final String RAD_OPPRETTET = "RAD_OPPRETTET";
+        public static final String RAD_SIST_ENDRET = "RAD_SIST_ENDRET";
+    }
+
     public static final class OPPFOLGINGSBRUKER_ARENA_V2 {
         private OPPFOLGINGSBRUKER_ARENA_V2() { /* no-op */ }
 
