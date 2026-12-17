@@ -13,7 +13,7 @@ public class OpenSearchContainer extends GenericContainer<OpenSearchContainer> {
      */
     public OpenSearchContainer() {
         super(DockerImageName.parse("opensearchproject/opensearch")
-                .withTag("2.11.1"));
+                .withTag("2.19.6"));
         log.info("Starter opensearch med versjon: {}", OpenSearchClient.class.getPackage().getImplementationVersion());
     }
 
