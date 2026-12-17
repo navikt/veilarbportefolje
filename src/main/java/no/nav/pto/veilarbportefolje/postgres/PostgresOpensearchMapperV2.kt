@@ -18,6 +18,7 @@ import no.nav.pto.veilarbportefolje.persononinfo.domene.NorskIdentMedHistorikk
 import no.nav.pto.veilarbportefolje.skjerming.SkjermingRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.domene.SykmeldtEntity
+import no.nav.pto.veilarbportefolje.sisteoppfolging.SisteOppfolgingRepository
 import no.nav.pto.veilarbportefolje.tiltakshendelse.TiltakshendelseRepository
 import no.nav.pto.veilarbportefolje.util.DateUtils
 import org.springframework.stereotype.Service
@@ -41,6 +42,7 @@ class PostgresOpensearchMapperV2(
     private val tiltakshendelseRepository: TiltakshendelseRepository,
     private val oppfolgingsbrukerRepositoryV3: OppfolgingsbrukerRepositoryV3,
     private val ytelsesStatusRepositoryV2: YtelsesStatusRepositoryV2,
+    private val sisteOppfolgingRepository: SisteOppfolgingRepository,
 ) {
 
     fun flettInnData(brukere: List<PortefoljebrukerOpensearchModell>) {
@@ -54,6 +56,16 @@ class PostgresOpensearchMapperV2(
         flettInnCv(brukere, fnrIdenterPerBruker)
         flettInnEldsteTiltakshendelse(brukere, fnrIdenterPerBruker)
         flettInnOppfolgingsbrukerArena(brukere, fnrIdenterPerBruker)
+        flettInnSisteOppfolging(brukere)
+    }
+
+    private fun flettInnSisteOppfolging(brukere: List<PortefoljebrukerOpensearchModell>) {
+        val aktorIder = brukere.mapNotNull { it.aktoer_id }.distinct()
+        val sisteOppfolgingPerAktorId = sisteOppfolgingRepository.hentSisteOppfolgingPerAktorId(aktorIder)
+
+        brukere.forEach { bruker ->
+            bruker.siste_oppfolging = bruker.aktoer_id?.let(sisteOppfolgingPerAktorId::get)
+        }
     }
 
     // ARENA DB LENKE: skal fjernes på sikt

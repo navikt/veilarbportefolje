@@ -2,7 +2,6 @@ package no.nav.pto.veilarbportefolje.opensearch
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import no.nav.common.types.identer.AktorId
-import no.nav.common.types.identer.EnhetId
 import no.nav.common.types.identer.Fnr
 import no.nav.pto.veilarbportefolje.aap.domene.AapRettighetstype
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.domene.Profileringsresultat
@@ -40,11 +39,9 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.opensearch.action.DocWriteRequest
-import org.opensearch.action.DocWriteResponse
 import org.opensearch.action.bulk.BulkItemResponse
 import org.opensearch.action.bulk.BulkRequest
 import org.opensearch.action.bulk.BulkResponse
@@ -611,6 +608,17 @@ class PortefoljeindekseringTest {
             startdato = iDag.minusDays(10),
             sluttdato = iDag.plusDays(20),
             harArbeidsgiver = true,
+        )
+        siste_oppfolging = SisteOppfolgingForOpensearch(
+            harSisteOppfolging = SisteOppfolging(
+                samtalereferat = SisteOppfolgingReferanseForOpensearch("1", "2023-01-01T00:00:00Z"),
+                mote = SisteOppfolgingReferanseForOpensearch("2", "2023-01-02T00:00:00Z"),
+                dialog = DialogForOpensearch(
+                    sisteMeldingVeileder = SisteOppfolgingReferanseForOpensearch("3", "2023-01-03T00:00:00Z"),
+                    sisteMeldingBruker = null
+                ),
+            ),
+            nesteMote = SisteOppfolgingReferanseForOpensearch("4", "2023-01-04T00:00:00Z"),
         )
     }
 

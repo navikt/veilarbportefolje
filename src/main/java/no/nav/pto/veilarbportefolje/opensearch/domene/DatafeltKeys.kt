@@ -176,6 +176,12 @@ object DatafeltKeys {
         val HENDELSER_DATO_FRIST = Hendelse.HendelseInnhold::datoFrist.name
         val HENDELSER_LENKE = Hendelse.HendelseInnhold::lenke.name
         val HENDELSER_DETALJER = Hendelse.HendelseInnhold::detaljer.name
+        val SISTE_OPPFOLGING = SisteOppfolgingForOpensearch:: harSisteOppfolging.name
+        val SISTE_OPPFOLGING_SAMTALEREFERAT = SisteOppfolging:: samtalereferat.name
+        val SISTE_OPPFOLGING_MOTE = SisteOppfolging::mote.name
+        val SISTE_OPPFOLGING_DIALOG = SisteOppfolging::dialog.name
+        val SISTE_OPPFOLGING_REFERANSE_ID = SisteOppfolgingReferanseForOpensearch::id.name
+        val SISTE_OPPFOLGING_REFERANSE_TIDSPUNKT = SisteOppfolgingReferanseForOpensearch::tidspunkt.name
         val SYKMELDT = PortefoljebrukerOpensearchModell::sykmeldt.name
         val SYKMELDT_STARTDATO = SykmeldtForOpensearch::startdato.name
         val SYKMELDT_SLUTTDATO = SykmeldtForOpensearch::sluttdato.name

@@ -1,5 +1,6 @@
 package no.nav.pto.veilarbportefolje.postgres
 
+import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.Fnr
 import no.nav.common.types.identer.NorskIdent
 import no.nav.pto.veilarbportefolje.arbeidssoeker.v3.ArbeidssoekerregisterRepository
@@ -12,12 +13,19 @@ import no.nav.pto.veilarbportefolje.database.PostgresTable.*
 import no.nav.pto.veilarbportefolje.hendelsesfilter.HendelseRepository
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
 import no.nav.pto.veilarbportefolje.hendelsesfilter.genererRandomHendelse
+import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
 import no.nav.pto.veilarbportefolje.opensearch.domene.PortefoljebrukerOpensearchModell
 import no.nav.pto.veilarbportefolje.persononinfo.PdlIdentRepository
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent
 import no.nav.pto.veilarbportefolje.persononinfo.domene.PDLIdent.Gruppe
 import no.nav.pto.veilarbportefolje.sykmeldt.SykmeldtRepository
 import no.nav.pto.veilarbportefolje.sykmeldt.dto.OppfolgingstilfelleDTO
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.AktivitetReferenseDTO
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetMeldingDTO
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetRepository
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sistedialog.DialogReferenseDTO
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sistedialog.SisteDialogMeldingDTO
+import no.nav.pto.veilarbportefolje.sisteoppfolging.sistedialog.SisteDialogRepository
 import no.nav.pto.veilarbportefolje.tiltakshendelse.TiltakshendelseRepository
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Avsender
 import no.nav.pto.veilarbportefolje.tiltakshendelse.domain.Tiltakstype
@@ -50,6 +58,8 @@ class PostgresOpensearchMapperV2Test(
     @param:Autowired val arbeidssoekerregisterRepository: ArbeidssoekerregisterRepository,
     @param:Autowired val cvRepositoryV2: CVRepositoryV2,
     @param:Autowired val tiltakshendelseRepository: TiltakshendelseRepository,
+    @param:Autowired val sisteAktivitetRepository: SisteAktivitetRepository,
+    @param:Autowired val sisteDialogRepository: SisteDialogRepository,
 ) {
 
     @BeforeEach
@@ -64,6 +74,48 @@ class PostgresOpensearchMapperV2Test(
         jdbcTemplate.update("TRUNCATE TABLE tiltakshendelse")
         jdbcTemplate.update("TRUNCATE TABLE oppfolgingsbruker_arena_v2")
         jdbcTemplate.update("TRUNCATE TABLE ytelse_status_for_bruker")
+        jdbcTemplate.update("TRUNCATE TABLE ${SISTE_OPPFOLGING_HENDELSE_AKTIVITET.TABLE_NAME}")
+        jdbcTemplate.update("TRUNCATE TABLE ${SISTE_OPPFOLGING_HENDELSE_DIALOG.TABLE_NAME}")
+    }
+
+    @Test
+    fun `flettInnSisteOppfolging kobler aktivitet og dialog til aktor`() {
+        val aktorId = randomAktorId()
+        val metadata = KafkaRecordMetadata(partition = 1, offset = 10L, key = aktorId.get())
+        sisteAktivitetRepository.oppdaterSisteAktivitet(
+            aktorId,
+            SisteAktivitetMeldingDTO(
+                sisteSamtalereferat = AktivitetReferenseDTO("2026-12-10T09:30:00Z", "referat-1"),
+                sisteGjennomforteMote = null,
+                nestePlanlagteMote = AktivitetReferenseDTO("2026-12-20T12:00:00Z", "mote-2"),
+            ),
+            metadata,
+        )
+        sisteDialogRepository.oppdaterSisteDialog(
+            aktorId,
+            SisteDialogMeldingDTO(
+                sisteMeldingVeileder = DialogReferenseDTO("2026-12-11T08:00:00Z", 123456L),
+                sisteMeldingBruker = DialogReferenseDTO("2026-12-11T08:05:00Z", 123457L),
+            ),
+            metadata.copy(offset = 11L),
+        )
+        val bruker = PortefoljebrukerOpensearchModell(aktoer_id = aktorId.get())
+
+        postgresOpensearchMapperV2.flettInnData(listOf(bruker))
+
+        assertThat(bruker.siste_oppfolging?.harSisteOppfolging?.samtalereferat?.id).isEqualTo("referat-1")
+        assertThat(bruker.siste_oppfolging?.harSisteOppfolging?.samtalereferat?.tidspunkt)
+            .isEqualTo("2026-12-10T09:30:00Z")
+        assertThat(bruker.siste_oppfolging?.harSisteOppfolging?.mote).isNull()
+        assertThat(bruker.siste_oppfolging?.nesteMote?.id).isEqualTo("mote-2")
+        assertThat(bruker.siste_oppfolging?.harSisteOppfolging?.dialog?.sisteMeldingVeileder?.id)
+            .isEqualTo("123456")
+        assertThat(bruker.siste_oppfolging?.harSisteOppfolging?.dialog?.sisteMeldingVeileder?.tidspunkt)
+            .isEqualTo("2026-12-11T08:00:00Z")
+        assertThat(bruker.siste_oppfolging?.harSisteOppfolging?.dialog?.sisteMeldingBruker?.id)
+            .isEqualTo("123457")
+        assertThat(bruker.siste_oppfolging?.harSisteOppfolging?.dialog?.sisteMeldingBruker?.tidspunkt)
+            .isEqualTo("2026-12-11T08:05:00Z")
     }
 
     @Test

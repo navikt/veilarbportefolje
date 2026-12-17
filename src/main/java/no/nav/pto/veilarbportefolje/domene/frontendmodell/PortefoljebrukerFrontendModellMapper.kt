@@ -148,6 +148,7 @@ object PortefoljebrukerFrontendModellMapper {
                 forrigeAktivitetStart = fromIsoUtcToLocalDateOrNull(opensearchBruker.forrige_aktivitet_start),
             ),
             moteMedNavIDag = mapMoteMedNavIDag(opensearchBruker),
+            sisteOppfolging = mapSisteOppfolging(opensearchBruker),
             sisteEndringAvBruker = mapSisteEndringerAvBrukerBasertPåFiltervalg(opensearchBruker, filtervalg),
             arbeidssoekerregisteret = mapArbeidssoekerregisteret(opensearchBruker.arbeidssoekerregisteret),
             nesteSvarfristCvStillingFraNav = opensearchBruker.neste_svarfrist_stilling_fra_nav,
@@ -481,4 +482,30 @@ object PortefoljebrukerFrontendModellMapper {
         return nesteUlopsDato
     }
 
+    private fun mapSisteOppfolging(opensearchBruker: PortefoljebrukerOpensearchModell): SisteOppfolgingFrontendModell? =
+        opensearchBruker.siste_oppfolging?.let { sisteOppfolging ->
+            SisteOppfolgingFrontendModell(
+                harSisteOppfolging = SisteOppfolgingData(
+
+                samtalereferat = sisteOppfolging.harSisteOppfolging?.samtalereferat?.let {
+                    SisteOppfolgingReferanse(id = it.id, tidspunkt = it.tidspunkt)
+                },
+                mote = sisteOppfolging.harSisteOppfolging?.mote?.let {
+                    SisteOppfolgingReferanse(id = it.id, tidspunkt = it.tidspunkt)
+                },
+                dialog = sisteOppfolging.harSisteOppfolging?.dialog?.let {
+                    SisteDialog(
+                        sisteMeldingVeileder = it.sisteMeldingVeileder?.let { referanse ->
+                            SisteOppfolgingReferanse(id = referanse.id, tidspunkt = referanse.tidspunkt)
+                        },
+                        sisteMeldingBruker = it.sisteMeldingBruker?.let { referanse ->
+                            SisteOppfolgingReferanse(id = referanse.id, tidspunkt = referanse.tidspunkt)
+                        },
+                    )
+                }),
+                nesteMote = sisteOppfolging.nesteMote?.let {
+                    SisteOppfolgingReferanse(id = it.id, tidspunkt = it.tidspunkt)
+                }
+            )
+        }
 }

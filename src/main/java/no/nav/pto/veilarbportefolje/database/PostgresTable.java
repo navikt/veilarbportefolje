@@ -131,7 +131,6 @@ public class PostgresTable {
         public static final String VEILEDER_DIALOG_TIDSPUNKT = "VEILEDER_DIALOG_TIDSPUNKT";
         public static final String BRUKER_DIALOG_ID = "BRUKER_DIALOG_ID";
         public static final String BRUKER_DIALOG_TIDSPUNKT = "BRUKER_DIALOG_TIDSPUNKT";
-        public static final String HENDELSES_TYPE = "HENDELSES_TYPE";
         public static final String KAFKA_OFFSET = "KAFKA_OFFSET";
         public static final String KAFKA_PARTITION = "KAFKA_PARTITION";
         public static final String KAFKA_KEY = "KAFKA_KEY";

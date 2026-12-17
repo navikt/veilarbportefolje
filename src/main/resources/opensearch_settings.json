@@ -438,6 +438,68 @@
             }
           }
         }
+      },
+      "siste_oppfolging": {
+        "properties": {
+          "harSisteOppfolging": {
+            "properties": {
+              "samtalereferat": {
+                "properties": {
+                  "id": {
+                    "type": "keyword"
+                  },
+                  "tidspunkt": {
+                    "type": "date"
+                  }
+                }
+              },
+              "mote": {
+                "properties": {
+                  "id": {
+                    "type": "keyword"
+                  },
+                  "tidspunkt": {
+                    "type": "date"
+                  }
+                }
+              },
+              "dialog": {
+                "properties": {
+                  "sisteMeldingVeileder": {
+                    "properties": {
+                      "id": {
+                        "type": "keyword"
+                      },
+                      "tidspunkt": {
+                        "type": "date"
+                      }
+                    }
+                  },
+                  "sisteMeldingBruker": {
+                    "properties": {
+                      "id": {
+                        "type": "keyword"
+                      },
+                      "tidspunkt": {
+                        "type": "date"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "nesteMote": {
+            "properties": {
+              "id": {
+                "type": "keyword"
+              },
+              "tidspunkt": {
+                "type": "date"
+              }
+            }
+          }
+        }
       }
     }
   }

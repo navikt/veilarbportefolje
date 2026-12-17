@@ -122,6 +122,9 @@ data class PortefoljebrukerOpensearchModell(
     var venterpasvarfrabruker: String? = null,
     var venterpasvarfranav: String? = null,
 
+    // Siste oppfølging
+    var siste_oppfolging: SisteOppfolgingForOpensearch? = null,
+
     // Nav ansatt
     var egen_ansatt: Boolean = false,
     var skjermet_til: LocalDateTime? = null,

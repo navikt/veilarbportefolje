@@ -18,5 +18,7 @@ public enum Brukerstatus {
     UDELT_SAMTALEREFERAT,
     KANDIDAT_FOR_UTMELDING,
     CV_KAN_DELES_STILLING_FRA_NAV,
-    MINE_FARGEKATEGORIER // Kun som checkboxvalg i frontend
+    MINE_FARGEKATEGORIER, // Kun som checkboxvalg i frontend
+    HAR_SISTE_OPPFOLGING,
+    HAR_IKKE_SISTE_OPPFOLGING
 }

@@ -18,6 +18,7 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.T
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.FARGEKATEGORI
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.HENDELSER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.HUSKELAPP
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SISTE_OPPFOLGING
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SYKMELDT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SYKMELDT_HAR_ARBEIDSGIVER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.TILTAKSHENDELSE
@@ -634,6 +635,8 @@ class OpensearchFilterQueryBuilder {
             Brukerstatus.KANDIDAT_FOR_UTMELDING -> QueryBuilders.existsQuery("$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}")
             Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV -> QueryBuilders.existsQuery("$HENDELSER.${Kategori.SAMTYKKE_TIL_CVDELING.name}")
             Brukerstatus.MINE_FARGEKATEGORIER -> QueryBuilders.boolQuery()  // Denne håndteres kun i frontend, så vi trenger ikke å filtrere på noe her
+            Brukerstatus.HAR_SISTE_OPPFOLGING -> QueryBuilders.existsQuery(SISTE_OPPFOLGING)
+            Brukerstatus.HAR_IKKE_SISTE_OPPFOLGING -> QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(SISTE_OPPFOLGING))
         }
         return queryBuilder
     }

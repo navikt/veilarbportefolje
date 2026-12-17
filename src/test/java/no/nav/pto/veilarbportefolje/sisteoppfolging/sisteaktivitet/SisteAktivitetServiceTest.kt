@@ -2,6 +2,7 @@ package no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet
 
 import no.nav.common.types.identer.AktorId
 import no.nav.pto.veilarbportefolje.kafka.KafkaRecordMetadata
+import no.nav.pto.veilarbportefolje.opensearch.OpensearchIndexer
 import no.nav.pto.veilarbportefolje.oppfolging.OppfolgingRepositoryV2
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.junit.jupiter.api.Test
@@ -14,7 +15,8 @@ import org.mockito.Mockito.`when`
 class SisteAktivitetServiceTest {
     private val repository = mock(SisteAktivitetRepository::class.java)
     private val oppfolgingRepository = mock(OppfolgingRepositoryV2::class.java)
-    private val service = SisteAktivitetService(repository, oppfolgingRepository)
+    private val opensearchIndexer = mock(OpensearchIndexer::class.java)
+    private val service = SisteAktivitetService(repository, oppfolgingRepository, opensearchIndexer)
 
     @Test
     fun `lagrer melding nar bruker er under oppfolging med aktiv ident`() {
@@ -32,6 +34,7 @@ class SisteAktivitetServiceTest {
         )
 
         verify(repository).oppdaterSisteAktivitet(AktorId.of(aktorId), melding, metadata)
+        verify(opensearchIndexer).indekser(AktorId.of(aktorId))
     }
 
     @Test
@@ -49,6 +52,7 @@ class SisteAktivitetServiceTest {
         )
 
         verify(repository).slettSisteAktivitet(AktorId.of(aktorId))
+        verify(opensearchIndexer).indekser(AktorId.of(aktorId))
         verifyNoMoreInteractions(repository)
         verify(oppfolgingRepository).erUnderOppfolgingOgErAktivIdent(AktorId.of(aktorId))
     }
@@ -67,6 +71,7 @@ class SisteAktivitetServiceTest {
         service.behandleKafkaRecord(record)
 
         verify(repository).slettSisteAktivitet(AktorId.of(aktorId))
+        verify(opensearchIndexer).indekser(AktorId.of(aktorId))
         verifyNoInteractions(oppfolgingRepository)
     }
 }

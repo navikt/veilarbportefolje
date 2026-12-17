@@ -30,6 +30,70 @@ class PortefoljebrukerFrontendModellMapperTest {
 
 
     @Test
+    fun `siste oppfolging mappes med referanser og tidspunkt`() {
+        val opensearchBruker = PortefoljebrukerOpensearchModell(
+            siste_oppfolging = SisteOppfolgingForOpensearch(
+                harSisteOppfolging = SisteOppfolging(
+                    samtalereferat = SisteOppfolgingReferanseForOpensearch(
+                        id = "referat-1",
+                        tidspunkt = "2026-12-10T09:30:00Z",
+                    ),
+                    mote = SisteOppfolgingReferanseForOpensearch(
+                        id = "mote-1",
+                        tidspunkt = "2026-12-09T12:00:00Z",
+                    ),
+                    dialog = DialogForOpensearch(
+                        sisteMeldingVeileder = SisteOppfolgingReferanseForOpensearch(
+                            id = "123456",
+                            tidspunkt = "2026-12-11T08:00:00Z",
+                        ),
+                        sisteMeldingBruker = SisteOppfolgingReferanseForOpensearch(
+                            id = "123457",
+                            tidspunkt = "2026-12-11T08:05:00Z",
+                        ),
+                    ),
+                ),
+                nesteMote = SisteOppfolgingReferanseForOpensearch(
+                    id = "mote-2",
+                    tidspunkt = "2026-12-20T12:00:00Z",
+                ),
+            ),
+        )
+
+        val frontendBruker = PortefoljebrukerFrontendModellMapper.toPortefoljebrukerFrontendModell(
+            opensearchBruker = opensearchBruker,
+            ufordelt = true,
+            filtervalg = getFiltervalgDefaults(),
+        )
+
+        Assertions.assertEquals(
+            SisteOppfolgingFrontendModell(
+                harSisteOppfolging = SisteOppfolgingData(
+                    samtalereferat = SisteOppfolgingReferanse("referat-1", "2026-12-10T09:30:00Z"),
+                    mote = SisteOppfolgingReferanse("mote-1", "2026-12-09T12:00:00Z"),
+                    dialog = SisteDialog(
+                        sisteMeldingVeileder = SisteOppfolgingReferanse("123456", "2026-12-11T08:00:00Z"),
+                        sisteMeldingBruker = SisteOppfolgingReferanse("123457", "2026-12-11T08:05:00Z"),
+                    ),
+                ),
+                nesteMote = SisteOppfolgingReferanse("mote-2", "2026-12-20T12:00:00Z"),
+            ),
+            frontendBruker.sisteOppfolging,
+        )
+    }
+
+    @Test
+    fun `siste oppfolging er null nar det ikke finnes i opensearch`() {
+        val frontendBruker = PortefoljebrukerFrontendModellMapper.toPortefoljebrukerFrontendModell(
+            opensearchBruker = PortefoljebrukerOpensearchModell(),
+            ufordelt = true,
+            filtervalg = getFiltervalgDefaults(),
+        )
+
+        Assertions.assertNull(frontendBruker.sisteOppfolging)
+    }
+
+    @Test
     fun `etiketter skal mappe data rett fra opensearch til frontendmodell`() {
         // given
         val opensearchBruker = PortefoljebrukerOpensearchModell(

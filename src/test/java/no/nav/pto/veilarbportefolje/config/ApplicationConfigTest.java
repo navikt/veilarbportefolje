@@ -78,6 +78,7 @@ import no.nav.pto.veilarbportefolje.service.BrukerServiceV2;
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringRepositoryV2;
 import no.nav.pto.veilarbportefolje.sisteendring.SisteEndringService;
 import no.nav.pto.veilarbportefolje.sistelest.SistLestService;
+import no.nav.pto.veilarbportefolje.sisteoppfolging.SisteOppfolgingRepository;
 import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetRepository;
 import no.nav.pto.veilarbportefolje.sisteoppfolging.sisteaktivitet.SisteAktivitetService;
 import no.nav.pto.veilarbportefolje.sisteoppfolging.sistedialog.SisteDialogRepository;
@@ -223,7 +224,8 @@ import static org.mockito.Mockito.when;
         SisteAktivitetService.class,
         SisteAktivitetRepository.class,
         SisteDialogService.class,
-        SisteDialogRepository.class
+        SisteDialogRepository.class,
+        SisteOppfolgingRepository.class
 })
 public class ApplicationConfigTest {
 

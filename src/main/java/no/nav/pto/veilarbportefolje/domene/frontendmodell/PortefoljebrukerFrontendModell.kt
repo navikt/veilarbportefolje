@@ -30,6 +30,8 @@ data class PortefoljebrukerFrontendModell(
     val aktiviteterAvtaltMedNav: AktiviteterAvtaltMedNav?,
     val moteMedNavIDag: MoteMedNavIDag?,
 
+    val sisteOppfolging: SisteOppfolgingFrontendModell?,
+
     val sisteEndringAvBruker: SisteEndringAvBruker?,
     val arbeidssoekerregisteret: Arbeidssoekerregisteret?,
     val nesteSvarfristCvStillingFraNav: LocalDate?,
