@@ -54,6 +54,7 @@ data class AktiveFiltervalg(
     val ingenYtelser: List<IngenYtelser> = emptyList(),
     val sykmeldt: List<Sykmeldt> = emptyList(),
     val arbeidssoekerregisteret: ArbeidssokerregisteretFilter? = null,
+    val sisteOppfolging: SisteOppfolging? = null,
     val visGeografiskBosted: List<String> = emptyList()
 )
 
@@ -99,6 +100,7 @@ fun ekstraherAktiveFiltervalg(filtervalg: Filtervalg): AktiveFiltervalg =
         ingenYtelser = filtervalg.ingenYtelser,
         sykmeldt = filtervalg.sykmeldt,
         arbeidssoekerregisteret = filtervalg.arbeidssoekerregisteret,
+        sisteOppfolging = filtervalg.sisteOppfolging,
         visGeografiskBosted = filtervalg.visGeografiskBosted
     )
 
@@ -144,6 +146,7 @@ fun rekonstruerFiltervalgFraAktive(aktive: AktiveFiltervalg): Filtervalg =
         ingenYtelser = aktive.ingenYtelser,
         sykmeldt = aktive.sykmeldt,
         arbeidssoekerregisteret = aktive.arbeidssoekerregisteret,
+        sisteOppfolging = aktive.sisteOppfolging,
         visGeografiskBosted = aktive.visGeografiskBosted
     )
 

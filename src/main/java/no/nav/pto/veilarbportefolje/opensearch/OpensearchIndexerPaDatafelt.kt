@@ -7,6 +7,7 @@ import no.nav.pto.veilarbportefolje.dialog.DialogdataDto
 import no.nav.pto.veilarbportefolje.domene.HuskelappForBruker
 import no.nav.pto.veilarbportefolje.domene.VeilederId
 import no.nav.pto.veilarbportefolje.domene.opensearchmodell.ArbeidssoekerregisteretForOpensearch
+import no.nav.pto.veilarbportefolje.domene.opensearchmodell.SisteOppfolgingForOpensearch
 import no.nav.pto.veilarbportefolje.ensligforsorger.dto.output.EnsligeForsorgerOvergangsstønadTiltakDto
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Hendelse
 import no.nav.pto.veilarbportefolje.hendelsesfilter.Kategori
@@ -463,6 +464,112 @@ class OpensearchIndexerPaDatafelt(
             .endObject()
 
         update(aktorId, content, "Slettet sykmeldt for aktorId: $aktorId")
+    }
+
+    fun oppdaterSisteOppfolging(aktorId: AktorId, sisteOppfolgingForOpensearch: SisteOppfolgingForOpensearch) {
+        val harSisteOppfolging = sisteOppfolgingForOpensearch.harSisteOppfolging
+        val nesteMote = sisteOppfolgingForOpensearch.nesteMote
+        val samtalereferat = harSisteOppfolging?.samtalereferat
+        val sisteMote = harSisteOppfolging?.mote
+        val dialog = harSisteOppfolging?.dialog
+        val sisteMeldingVeileder = harSisteOppfolging?.dialog?.sisteMeldingVeileder
+        val sisteMeldingBruker = harSisteOppfolging?.dialog?.sisteMeldingBruker
+
+        val content = XContentFactory.jsonBuilder()
+            .startObject()
+            .startObject(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING)
+
+        if (harSisteOppfolging == null) {
+            content.nullField(DatafeltKeys.FilterSisteOppfolging.HAR_SISTE_OPPFOLGING)
+        } else {
+            content.startObject(DatafeltKeys.FilterSisteOppfolging.HAR_SISTE_OPPFOLGING)
+        }
+
+            if (samtalereferat == null) {
+                content.nullField(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_SAMTALEREFERAT)
+            } else {
+                content.startObject(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_SAMTALEREFERAT)
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_ID,
+                        sisteOppfolgingForOpensearch.harSisteOppfolging.samtalereferat.id
+                    )
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_TIDSPUNKT,
+                        sisteOppfolgingForOpensearch.harSisteOppfolging.samtalereferat.tidspunkt
+                    )
+                    .endObject()
+            }
+
+            if (sisteMote == null) {
+                content.nullField(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_MOTE)
+            } else {
+                content.startObject(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_MOTE)
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_ID,
+                        sisteOppfolgingForOpensearch.harSisteOppfolging.mote.id
+                    )
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_TIDSPUNKT,
+                        sisteOppfolgingForOpensearch.harSisteOppfolging.mote.tidspunkt
+                    )
+                    .endObject()
+            }
+
+            if (dialog == null) {
+                content.nullField(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_DIALOG)
+            } else {
+                content.startObject(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_DIALOG)
+            }
+
+            if (sisteMeldingVeileder == null) {
+                content.nullField(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_VEILEDER)
+            } else {
+                content.startObject(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_VEILEDER)
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_ID,
+                        sisteOppfolgingForOpensearch.harSisteOppfolging.dialog.sisteMeldingVeileder.id
+                    )
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_TIDSPUNKT,
+                        sisteOppfolgingForOpensearch.harSisteOppfolging.dialog.sisteMeldingVeileder.tidspunkt
+                    )
+                    .endObject()
+            }
+
+            if (sisteMeldingBruker == null) {
+                content.nullField(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_BRUKER)
+            } else {
+                content.startObject(DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_BRUKER)
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_ID,
+                        sisteOppfolgingForOpensearch.harSisteOppfolging.dialog.sisteMeldingBruker.id
+                    )
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_TIDSPUNKT,
+                        sisteOppfolgingForOpensearch.harSisteOppfolging.dialog.sisteMeldingBruker.tidspunkt
+                    ).endObject()
+            }
+
+            content.endObject().endObject()
+
+            if (nesteMote == null) {
+                content.nullField(DatafeltKeys.FilterSisteOppfolging.NESTE_MOTE)
+            } else {
+                content.startObject(DatafeltKeys.FilterSisteOppfolging.NESTE_MOTE)
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_ID,
+                        sisteOppfolgingForOpensearch.nesteMote.id
+                    )
+                    .field(
+                        DatafeltKeys.FilterSisteOppfolging.SISTE_OPPFOLGING_REFERANSE_TIDSPUNKT,
+                        sisteOppfolgingForOpensearch.nesteMote.tidspunkt
+                    )
+                    .endObject()
+            }
+
+            content.endObject().endObject()
+
+            update(aktorId, content, "Oppdatert siste-oppfølging for aktorId: $aktorId")
     }
 
     fun oppdaterArbeidssoekerregisteret(

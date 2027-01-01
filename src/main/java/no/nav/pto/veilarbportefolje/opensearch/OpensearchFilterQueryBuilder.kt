@@ -16,9 +16,16 @@ import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.S
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.SISTE_ENDRINGER_ER_SETT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Aktiviteter.TILTAK
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.FARGEKATEGORI
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.HAR_SISTE_OPPFOLGING
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.HENDELSER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.HUSKELAPP
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SISTE_OPPFOLGING
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SISTE_OPPFOLGING_DIALOG
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_BRUKER
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_VEILEDER
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SISTE_OPPFOLGING_MOTE
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SISTE_OPPFOLGING_REFERANSE_ID
+import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SISTE_OPPFOLGING_SAMTALEREFERAT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SYKMELDT
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.SYKMELDT_HAR_ARBEIDSGIVER
 import no.nav.pto.veilarbportefolje.opensearch.domene.DatafeltKeys.Annet.TILTAKSHENDELSE
@@ -344,6 +351,36 @@ class OpensearchFilterQueryBuilder {
             }
         }
 
+        if (filtervalg.harSisteOppfolgingFilter()) {
+            val harSisteOppfolgingQuery = QueryBuilders.boolQuery()
+                .should(
+                    QueryBuilders.existsQuery(
+                        "$SISTE_OPPFOLGING.$HAR_SISTE_OPPFOLGING.$SISTE_OPPFOLGING_SAMTALEREFERAT.$SISTE_OPPFOLGING_REFERANSE_ID"
+                    )
+                )
+                .should(
+                    QueryBuilders.existsQuery(
+                        "$SISTE_OPPFOLGING.$HAR_SISTE_OPPFOLGING.$SISTE_OPPFOLGING_MOTE.$SISTE_OPPFOLGING_REFERANSE_ID"
+                    )
+                )
+                .should(
+                    QueryBuilders.existsQuery(
+                        "$SISTE_OPPFOLGING.$HAR_SISTE_OPPFOLGING.$SISTE_OPPFOLGING_DIALOG.$SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_VEILEDER.$SISTE_OPPFOLGING_REFERANSE_ID"
+                    )
+                )
+                .should(
+                    QueryBuilders.existsQuery(
+                        "$SISTE_OPPFOLGING.$HAR_SISTE_OPPFOLGING.$SISTE_OPPFOLGING_DIALOG.$SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_BRUKER.$SISTE_OPPFOLGING_REFERANSE_ID"
+                    )
+                )
+                .minimumShouldMatch(1)
+
+            when (filtervalg.sisteOppfolging!!) {
+                SisteOppfolging.HAR_SISTE_OPPFOLGING -> queryBuilder.must(harSisteOppfolgingQuery)
+                SisteOppfolging.HAR_IKKE_SISTE_OPPFOLGING -> queryBuilder.mustNot(harSisteOppfolgingQuery)
+            }
+        }
+
         if (filtervalg.harKjonnfilter()) {
             queryBuilder.must(QueryBuilders.matchQuery(KJONN, filtervalg.kjonn?.name))
         }
@@ -635,8 +672,6 @@ class OpensearchFilterQueryBuilder {
             Brukerstatus.KANDIDAT_FOR_UTMELDING -> QueryBuilders.existsQuery("$HENDELSER.${Kategori.KANDIDAT_FOR_UTMELDING.name}")
             Brukerstatus.CV_KAN_DELES_STILLING_FRA_NAV -> QueryBuilders.existsQuery("$HENDELSER.${Kategori.SAMTYKKE_TIL_CVDELING.name}")
             Brukerstatus.MINE_FARGEKATEGORIER -> QueryBuilders.boolQuery()  // Denne håndteres kun i frontend, så vi trenger ikke å filtrere på noe her
-            Brukerstatus.HAR_SISTE_OPPFOLGING -> QueryBuilders.existsQuery(SISTE_OPPFOLGING)
-            Brukerstatus.HAR_IKKE_SISTE_OPPFOLGING -> QueryBuilders.boolQuery().mustNot(QueryBuilders.existsQuery(SISTE_OPPFOLGING))
         }
         return queryBuilder
     }

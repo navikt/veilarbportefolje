@@ -46,6 +46,7 @@ fun getFiltervalgDefaults(): Filtervalg = Filtervalg(
     ingenYtelser = emptyList(),
     sykmeldt = emptyList(),
     arbeidssoekerregisteret = null,
+    sisteOppfolging = null,
     visGeografiskBosted = emptyList()
 )
 

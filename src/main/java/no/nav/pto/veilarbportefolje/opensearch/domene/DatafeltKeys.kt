@@ -153,6 +153,19 @@ object DatafeltKeys {
         val NESTE_CV_KAN_DELES_STATUS = PortefoljebrukerOpensearchModell::neste_cv_kan_deles_status.name
     }
 
+    object FilterSisteOppfolging {
+        val SISTE_OPPFOLGING = PortefoljebrukerOpensearchModell::siste_oppfolging.name
+        val HAR_SISTE_OPPFOLGING = SisteOppfolgingForOpensearch::harSisteOppfolging.name
+        val NESTE_MOTE = SisteOppfolgingForOpensearch::nesteMote.name
+        val SISTE_OPPFOLGING_SAMTALEREFERAT = SisteOppfolging::samtalereferat.name
+        val SISTE_OPPFOLGING_MOTE = SisteOppfolging::mote.name
+        val SISTE_OPPFOLGING_DIALOG = SisteOppfolging::dialog.name
+        val SISTE_OPPFOLGING_REFERANSE_ID = SisteOppfolgingReferanseForOpensearch::id.name
+        val SISTE_OPPFOLGING_REFERANSE_TIDSPUNKT = SisteOppfolgingReferanseForOpensearch::tidspunkt.name
+        val SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_VEILEDER = DialogForOpensearch::sisteMeldingVeileder.name
+        val SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_BRUKER = DialogForOpensearch::sisteMeldingBruker.name
+    }
+
     object Annet {
         val FARGEKATEGORI = PortefoljebrukerOpensearchModell::fargekategori.name
         val FARGEKATEGORI_ENHET_ID = PortefoljebrukerOpensearchModell::fargekategori_enhetId.name
@@ -176,12 +189,15 @@ object DatafeltKeys {
         val HENDELSER_DATO_FRIST = Hendelse.HendelseInnhold::datoFrist.name
         val HENDELSER_LENKE = Hendelse.HendelseInnhold::lenke.name
         val HENDELSER_DETALJER = Hendelse.HendelseInnhold::detaljer.name
-        val SISTE_OPPFOLGING = SisteOppfolgingForOpensearch:: harSisteOppfolging.name
-        val SISTE_OPPFOLGING_SAMTALEREFERAT = SisteOppfolging:: samtalereferat.name
+        val SISTE_OPPFOLGING = PortefoljebrukerOpensearchModell::siste_oppfolging.name
+        val HAR_SISTE_OPPFOLGING = SisteOppfolgingForOpensearch::harSisteOppfolging.name
+        val SISTE_OPPFOLGING_SAMTALEREFERAT = SisteOppfolging::samtalereferat.name
         val SISTE_OPPFOLGING_MOTE = SisteOppfolging::mote.name
         val SISTE_OPPFOLGING_DIALOG = SisteOppfolging::dialog.name
         val SISTE_OPPFOLGING_REFERANSE_ID = SisteOppfolgingReferanseForOpensearch::id.name
         val SISTE_OPPFOLGING_REFERANSE_TIDSPUNKT = SisteOppfolgingReferanseForOpensearch::tidspunkt.name
+        val SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_VEILEDER = DialogForOpensearch::sisteMeldingVeileder.name
+        val SISTE_OPPFOLGING_DIALOG_SISTE_MELDING_BRUKER = DialogForOpensearch::sisteMeldingBruker.name
         val SYKMELDT = PortefoljebrukerOpensearchModell::sykmeldt.name
         val SYKMELDT_STARTDATO = SykmeldtForOpensearch::startdato.name
         val SYKMELDT_SLUTTDATO = SykmeldtForOpensearch::sluttdato.name

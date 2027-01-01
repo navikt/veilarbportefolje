@@ -47,6 +47,7 @@ data class Filtervalg(
     val ingenYtelser: List<IngenYtelser>,
     val sykmeldt: List<Sykmeldt>,
     val arbeidssoekerregisteret: ArbeidssokerregisteretFilter?,
+    val sisteOppfolging: SisteOppfolging?,
     val visGeografiskBosted: List<String>, // brukes kun for kolonnevisning i frontend
 ) {
 
@@ -90,6 +91,7 @@ data class Filtervalg(
                 harIngenYtelserFilter() ||
                 harSykmeldtFilter() ||
                 harArbeidssoekerregisteretFilter() ||
+                harSisteOppfolgingFilter() ||
                 harVisGeografiskBosted()
 
     fun harGjeldendeVedtak14aFilter(): Boolean =
@@ -205,4 +207,6 @@ data class Filtervalg(
     fun harUtdanningGodkjentSvar(): Boolean =
         utdanningGodkjent.isNotEmpty()
 
+    fun harSisteOppfolgingFilter(): Boolean =
+        sisteOppfolging != null
 }
